@@ -2,7 +2,12 @@ import { createClient } from '@/lib/supabase/server'
 import { addSession } from '@/lib/actions/sessions'
 import type { ClassSession } from '@/lib/types'
 
-export default async function SessionsPage() {
+export default async function SessionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
+  const { error } = await searchParams
   const supabase = await createClient()
   const { data: sessions } = await supabase
     .from('class_sessions')
@@ -12,6 +17,7 @@ export default async function SessionsPage() {
   return (
     <div className="max-w-lg">
       <h1 className="mb-4 text-lg font-semibold">Class sessions</h1>
+      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
       <form action={addSession} className="mb-6 flex flex-col gap-2">
         <input name="session_date" type="date" required className="rounded border px-3 py-2" />
         <input name="notes" placeholder="Notes (optional)" className="rounded border px-3 py-2" />

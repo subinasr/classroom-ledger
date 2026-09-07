@@ -1,3 +1,5 @@
+begin;
+
 create extension if not exists pgcrypto;
 
 create table students (
@@ -87,36 +89,39 @@ alter table materials enable row level security;
 alter table grade_weights enable row level security;
 
 create policy "public read" on students for select using (true);
-create policy "teacher write" on students for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on students for all to authenticated using (true) with check (true);
 
 create policy "public read" on class_sessions for select using (true);
-create policy "teacher write" on class_sessions for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on class_sessions for all to authenticated using (true) with check (true);
 
 create policy "public read" on assignments for select using (true);
-create policy "teacher write" on assignments for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on assignments for all to authenticated using (true) with check (true);
 
 create policy "public read" on grade_entries for select using (true);
-create policy "teacher write" on grade_entries for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on grade_entries for all to authenticated using (true) with check (true);
 
 create policy "public read" on attendance_records for select using (true);
-create policy "teacher write" on attendance_records for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on attendance_records for all to authenticated using (true) with check (true);
 
 create policy "public read" on participation_entries for select using (true);
-create policy "teacher write" on participation_entries for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on participation_entries for all to authenticated using (true) with check (true);
 
 create policy "public read" on business_ideas for select using (true);
-create policy "teacher write" on business_ideas for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on business_ideas for all to authenticated using (true) with check (true);
 
 create policy "public read" on materials for select using (true);
-create policy "teacher write" on materials for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on materials for all to authenticated using (true) with check (true);
 
 create policy "public read" on grade_weights for select using (true);
-create policy "teacher write" on grade_weights for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+create policy "teacher write" on grade_weights for all to authenticated using (true) with check (true);
 
 -- Storage bucket for uploaded materials.
-insert into storage.buckets (id, name, public) values ('materials', 'materials', true);
+insert into storage.buckets (id, name, public) values ('materials', 'materials', true)
+  on conflict (id) do nothing;
 
 create policy "public read materials bucket" on storage.objects for select using (bucket_id = 'materials');
-create policy "teacher write materials bucket" on storage.objects for all
-  using (bucket_id = 'materials' and auth.role() = 'authenticated')
-  with check (bucket_id = 'materials' and auth.role() = 'authenticated');
+create policy "teacher write materials bucket" on storage.objects for all to authenticated
+  using (bucket_id = 'materials')
+  with check (bucket_id = 'materials');
+
+commit;

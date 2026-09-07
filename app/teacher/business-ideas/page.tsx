@@ -2,7 +2,12 @@ import { createClient } from '@/lib/supabase/server'
 import { saveBusinessIdea } from '@/lib/actions/businessIdeas'
 import type { BusinessIdea, Student } from '@/lib/types'
 
-export default async function BusinessIdeasPage() {
+export default async function BusinessIdeasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
+  const { error } = await searchParams
   const supabase = await createClient()
   const { data: students } = await supabase
     .from('students')
@@ -19,6 +24,7 @@ export default async function BusinessIdeasPage() {
   return (
     <div className="max-w-lg">
       <h1 className="mb-4 text-lg font-semibold">Business ideas</h1>
+      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
       <div className="flex flex-col gap-6">
         {(students as Student[] | null)?.map((student) => {
           const idea = ideaByStudent.get(student.id)

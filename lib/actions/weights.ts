@@ -1,5 +1,6 @@
 'use server'
 
+import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import type { GradeCategory } from '@/lib/types'
@@ -14,7 +15,10 @@ export async function saveWeights(formData: FormData) {
     weight_percent: Number(formData.get(`weight-${category}`) ?? 0),
   }))
 
-  await supabase.from('grade_weights').upsert(rows, { onConflict: 'category' })
+  const { error } = await supabase.from('grade_weights').upsert(rows, { onConflict: 'category' })
+  if (error) {
+    redirect(`/teacher/weights?error=${encodeURIComponent(error.message)}`)
+  }
 
   revalidatePath('/teacher/weights')
   revalidatePath('/')

@@ -8,6 +8,25 @@ import type {
   Student,
 } from '@/lib/types'
 
+function escapeCsvField(value: string): string {
+  if (/[",\r\n]/.test(value)) {
+    return `"${value.replace(/"/g, '""')}"`
+  }
+  return value
+}
+
+// Mirrors attendancePercent in lib/grading.ts so the reported percentage
+// reconciles with the Final Grade column: present = 1, late = 0.5, absent = 0.
+function attendancePercent(records: AttendanceRecord[]): number {
+  if (records.length === 0) return 0
+  const points = records.reduce((sum, record) => {
+    if (record.status === 'present') return sum + 1
+    if (record.status === 'late') return sum + 0.5
+    return sum
+  }, 0)
+  return (points / records.length) * 100
+}
+
 export async function GET() {
   const supabase = await createClient()
 
@@ -42,13 +61,15 @@ export async function GET() {
     return [
       student.name,
       finalGrade.toFixed(1),
-      attendanceRecords.length ? ((present / attendanceRecords.length) * 100).toFixed(0) : '0',
+      attendancePercent(attendanceRecords).toFixed(0),
       String(present),
       String(attendanceRecords.length),
     ]
   })
 
-  const csv = [header, ...rows].map((row) => row.join(',')).join('\n')
+  const csv = [header, ...rows]
+    .map((row) => row.map(escapeCsvField).join(','))
+    .join('\r\n')
 
   return new Response(csv, {
     headers: {

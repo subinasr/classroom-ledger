@@ -1,5 +1,6 @@
 'use server'
 
+import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
@@ -14,7 +15,12 @@ export async function saveAttendance(sessionId: string, formData: FormData) {
     note: (formData.get(`note-${student.id}`) as string) || null,
   }))
 
-  await supabase.from('attendance_records').upsert(rows, { onConflict: 'student_id,session_id' })
+  const { error } = await supabase
+    .from('attendance_records')
+    .upsert(rows, { onConflict: 'student_id,session_id' })
+  if (error) {
+    redirect(`/teacher/attendance/${sessionId}?error=${encodeURIComponent(error.message)}`)
+  }
 
   revalidatePath(`/teacher/attendance/${sessionId}`)
   revalidatePath('/')

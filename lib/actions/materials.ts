@@ -45,7 +45,12 @@ export async function addMaterial(formData: FormData) {
     redirect('/teacher/materials?error=Provide+a+file+or+a+link')
   }
 
-  await supabase.from('materials').insert({ session_id: sessionId, label, kind, url })
+  const { error } = await supabase
+    .from('materials')
+    .insert({ session_id: sessionId, label, kind, url })
+  if (error) {
+    redirect(`/teacher/materials?error=${encodeURIComponent(error.message)}`)
+  }
   revalidatePath('/teacher/materials')
   revalidatePath('/')
 }

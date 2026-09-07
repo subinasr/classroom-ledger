@@ -1,5 +1,6 @@
 'use server'
 
+import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 
@@ -8,7 +9,10 @@ export async function addAssignment(formData: FormData) {
   if (!title) return
 
   const supabase = await createClient()
-  await supabase.from('assignments').insert({ title })
+  const { error } = await supabase.from('assignments').insert({ title })
+  if (error) {
+    redirect(`/teacher/assignments?error=${encodeURIComponent(error.message)}`)
+  }
   revalidatePath('/teacher/assignments')
 }
 
@@ -29,7 +33,14 @@ export async function saveGrades(assignmentId: string, formData: FormData) {
     .filter((row): row is NonNullable<typeof row> => row !== null)
 
   if (rows.length > 0) {
-    await supabase.from('grade_entries').upsert(rows, { onConflict: 'student_id,assignment_id' })
+    const { error } = await supabase
+      .from('grade_entries')
+      .upsert(rows, { onConflict: 'student_id,assignment_id' })
+    if (error) {
+      redirect(
+        `/teacher/assignments/${assignmentId}?error=${encodeURIComponent(error.message)}`
+      )
+    }
   }
 
   revalidatePath(`/teacher/assignments/${assignmentId}`)

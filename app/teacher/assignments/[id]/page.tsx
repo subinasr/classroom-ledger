@@ -5,10 +5,13 @@ import type { Assignment, GradeEntry, Student } from '@/lib/types'
 
 export default async function AssignmentGradesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ error?: string }>
 }) {
   const { id } = await params
+  const { error } = await searchParams
   const supabase = await createClient()
 
   const { data: assignment } = await supabase.from('assignments').select('*').eq('id', id).single()
@@ -29,6 +32,7 @@ export default async function AssignmentGradesPage({
   return (
     <div className="max-w-lg">
       <h1 className="mb-4 text-lg font-semibold">{(assignment as Assignment).title} — scores</h1>
+      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
       <form action={saveGrades.bind(null, id)} className="flex flex-col gap-2">
         {(students as Student[] | null)?.map((student) => (
           <label key={student.id} className="flex items-center justify-between gap-4">

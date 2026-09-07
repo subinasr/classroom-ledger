@@ -3,7 +3,12 @@ import { createClient } from '@/lib/supabase/server'
 import { addAssignment } from '@/lib/actions/assignments'
 import type { Assignment } from '@/lib/types'
 
-export default async function AssignmentsPage() {
+export default async function AssignmentsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
+  const { error } = await searchParams
   const supabase = await createClient()
   const { data: assignments } = await supabase
     .from('assignments')
@@ -13,6 +18,7 @@ export default async function AssignmentsPage() {
   return (
     <div className="max-w-lg">
       <h1 className="mb-4 text-lg font-semibold">Assignments</h1>
+      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
       <form action={addAssignment} className="mb-6 flex gap-2">
         <input
           name="title"
