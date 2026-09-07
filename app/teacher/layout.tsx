@@ -8,6 +8,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
         <Link href="/teacher">Home</Link>
         <Link href="/teacher/students">Roster</Link>
         <Link href="/teacher/sessions">Sessions</Link>
+        <Link href="/teacher/assignments">Assignments</Link>
         <a href="/teacher/export" className="ml-auto">
           Export CSV
         </a>
