@@ -1956,21 +1956,72 @@ git commit -m "feat: add materials upload"
 
 ---
 
-## Task 13: CSV Export
+## Task 13: Student Summary Helper and CSV Export
 
 **Files:**
+- Create: `lib/roster.ts`
 - Create: `app/teacher/export/route.ts`
 
 **Interfaces:**
 - Consumes: `computeFinalGrade`, `CategoryScores` from `lib/grading.ts`; `Student`, `GradeEntry`, `AttendanceRecord`, `ParticipationEntry`, `GradeWeight` from `lib/types.ts`
-- Produces: a `GET` route at `/teacher/export` returning a CSV file
+- Produces: `buildStudentSummaries(students, grades, attendance, participation, weights): StudentSummary[]` and the `StudentSummary` interface from `lib/roster.ts` — used by this task's export route and by Task 14's public dashboard; a `GET` route at `/teacher/export` returning a CSV file
 
-- [ ] **Step 1: Write the export route**
+This task factors the "compute each student's final grade and attendance
+stats from the four raw tables" logic into one shared function, since both
+the CSV export and the public dashboard (Task 14) need exactly the same
+per-student aggregation and must not duplicate it.
+
+- [ ] **Step 1: Write the shared student summary helper**
+
+`lib/roster.ts`:
+```ts
+import { computeFinalGrade } from './grading'
+import type {
+  AttendanceRecord,
+  GradeEntry,
+  GradeWeight,
+  ParticipationEntry,
+  Student,
+} from './types'
+
+export interface StudentSummary {
+  student: Student
+  finalGrade: number
+  attendanceRecords: AttendanceRecord[]
+}
+
+export function buildStudentSummaries(
+  students: Student[],
+  grades: GradeEntry[],
+  attendance: AttendanceRecord[],
+  participation: ParticipationEntry[],
+  weights: GradeWeight[]
+): StudentSummary[] {
+  return students.map((student) => {
+    const studentGrades = grades.filter((entry) => entry.student_id === student.id)
+    const studentAttendance = attendance.filter((record) => record.student_id === student.id)
+    const studentParticipation = participation.filter((entry) => entry.student_id === student.id)
+
+    const finalGrade = computeFinalGrade(
+      {
+        assignments: studentGrades.map((entry) => entry.score),
+        attendanceStatuses: studentAttendance.map((record) => record.status),
+        participationScores: studentParticipation.map((entry) => entry.score),
+      },
+      weights
+    )
+
+    return { student, finalGrade, attendanceRecords: studentAttendance }
+  })
+}
+```
+
+- [ ] **Step 2: Write the export route**
 
 `app/teacher/export/route.ts`:
 ```ts
 import { createClient } from '@/lib/supabase/server'
-import { computeFinalGrade } from '@/lib/grading'
+import { buildStudentSummaries } from '@/lib/roster'
 import type {
   AttendanceRecord,
   GradeEntry,
@@ -1996,35 +2047,26 @@ export async function GET() {
     supabase.from('grade_weights').select('*'),
   ])
 
+  const summaries = buildStudentSummaries(
+    (students as Student[] | null) ?? [],
+    (grades as GradeEntry[] | null) ?? [],
+    (attendance as AttendanceRecord[] | null) ?? [],
+    (participation as ParticipationEntry[] | null) ?? [],
+    (weights as GradeWeight[] | null) ?? []
+  )
+
   const header = ['Name', 'Final Grade', 'Attendance %', 'Sessions Present', 'Sessions Total']
-  const rows = ((students as Student[] | null) ?? []).map((student) => {
-    const studentGrades = ((grades as GradeEntry[] | null) ?? []).filter(
-      (entry) => entry.student_id === student.id
-    )
-    const studentAttendance = ((attendance as AttendanceRecord[] | null) ?? []).filter(
-      (record) => record.student_id === student.id
-    )
-    const studentParticipation = ((participation as ParticipationEntry[] | null) ?? []).filter(
-      (entry) => entry.student_id === student.id
-    )
-
-    const finalGrade = computeFinalGrade(
-      {
-        assignments: studentGrades.map((entry) => entry.score),
-        attendanceStatuses: studentAttendance.map((record) => record.status),
-        participationScores: studentParticipation.map((entry) => entry.score),
-      },
-      (weights as GradeWeight[] | null) ?? []
-    )
-
-    const present = studentAttendance.filter((record) => record.status !== 'absent').length
+  const rows = summaries.map(({ student, finalGrade, attendanceRecords }) => {
+    const present = attendanceRecords.filter(
+      (record: AttendanceRecord) => record.status !== 'absent'
+    ).length
 
     return [
       student.name,
       finalGrade.toFixed(1),
-      studentAttendance.length ? ((present / studentAttendance.length) * 100).toFixed(0) : '0',
+      attendanceRecords.length ? ((present / attendanceRecords.length) * 100).toFixed(0) : '0',
       String(present),
-      String(studentAttendance.length),
+      String(attendanceRecords.length),
     ]
   })
 
@@ -2039,18 +2081,18 @@ export async function GET() {
 }
 ```
 
-- [ ] **Step 2: Manually verify**
+- [ ] **Step 3: Manually verify**
 
 Run: `npm run dev`, log in, click "Export CSV" in the console nav (or visit
 `/teacher/export` directly).
 Expected: a CSV file downloads with one row per active student, matching
 the grades/attendance entered in earlier tasks.
 
-- [ ] **Step 3: Commit**
+- [ ] **Step 4: Commit**
 
 ```bash
-git add app/teacher/export
-git commit -m "feat: add CSV export"
+git add lib/roster.ts app/teacher/export
+git commit -m "feat: add student summary helper and CSV export"
 ```
 
 ---
@@ -2061,7 +2103,7 @@ git commit -m "feat: add CSV export"
 - Modify: `app/page.tsx` (replaces the Task 1 placeholder)
 
 **Interfaces:**
-- Consumes: `computeFinalGrade`, `CategoryScores` from `lib/grading.ts`; every row type from `lib/types.ts`
+- Consumes: `buildStudentSummaries`, `StudentSummary` from `lib/roster.ts`; `BusinessIdea`, `ClassSession`, `Material` from `lib/types.ts`
 - Produces: the public, no-login root page
 
 - [ ] **Step 1: Replace the placeholder with the real dashboard**
@@ -2069,7 +2111,7 @@ git commit -m "feat: add CSV export"
 `app/page.tsx`:
 ```tsx
 import { createClient } from '@/lib/supabase/server'
-import { computeFinalGrade } from '@/lib/grading'
+import { buildStudentSummaries } from '@/lib/roster'
 import type {
   AttendanceRecord,
   BusinessIdea,
@@ -2113,28 +2155,17 @@ export default async function PublicDashboard() {
     ((ideas as BusinessIdea[] | null) ?? []).map((idea) => [idea.student_id, idea])
   )
 
-  const roster = ((students as Student[] | null) ?? []).map((student) => {
-    const studentGrades = ((grades as GradeEntry[] | null) ?? []).filter(
-      (entry) => entry.student_id === student.id
-    )
-    const studentAttendance = ((attendance as AttendanceRecord[] | null) ?? []).filter(
-      (record) => record.student_id === student.id
-    )
-    const studentParticipation = ((participation as ParticipationEntry[] | null) ?? []).filter(
-      (entry) => entry.student_id === student.id
-    )
-
-    const finalGrade = computeFinalGrade(
-      {
-        assignments: studentGrades.map((entry) => entry.score),
-        attendanceStatuses: studentAttendance.map((record) => record.status),
-        participationScores: studentParticipation.map((entry) => entry.score),
-      },
-      (weights as GradeWeight[] | null) ?? []
-    )
-
-    return { student, finalGrade, idea: ideaByStudent.get(student.id) }
-  })
+  const roster = buildStudentSummaries(
+    (students as Student[] | null) ?? [],
+    (grades as GradeEntry[] | null) ?? [],
+    (attendance as AttendanceRecord[] | null) ?? [],
+    (participation as ParticipationEntry[] | null) ?? [],
+    (weights as GradeWeight[] | null) ?? []
+  ).map(({ student, finalGrade }) => ({
+    student,
+    finalGrade,
+    idea: ideaByStudent.get(student.id),
+  }))
 
   return (
     <main className="mx-auto max-w-3xl p-6">
