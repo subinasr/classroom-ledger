@@ -7,6 +7,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       <nav className="flex flex-wrap items-center gap-4 border-b bg-white px-6 py-3 text-sm">
         <Link href="/teacher">Home</Link>
         <Link href="/teacher/students">Roster</Link>
+        <Link href="/teacher/sessions">Sessions</Link>
         <a href="/teacher/export" className="ml-auto">
           Export CSV
         </a>
