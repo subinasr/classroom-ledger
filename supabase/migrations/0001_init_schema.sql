@@ -4,6 +4,7 @@ create extension if not exists pgcrypto;
 
 create table students (
   id uuid primary key default gen_random_uuid(),
+  roll_number integer not null unique,
   name text not null,
   active boolean not null default true,
   created_at timestamptz not null default now()
