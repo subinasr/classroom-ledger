@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { addMaterial } from '@/lib/actions/materials'
+import { addMaterial, updateMaterial } from '@/lib/actions/materials'
 import type { ClassSession, Material } from '@/lib/types'
 
 export default async function MaterialsPage({
@@ -19,6 +19,8 @@ export default async function MaterialsPage({
     .select('*')
     .order('created_at', { ascending: false })
 
+  const sessionList = (sessions as ClassSession[] | null) ?? []
+
   return (
     <div className="max-w-lg">
       <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
@@ -32,7 +34,7 @@ export default async function MaterialsPage({
       >
         <select name="session_id" className="field">
           <option value="">No session</option>
-          {(sessions as ClassSession[] | null)?.map((session) => (
+          {sessionList.map((session) => (
             <option key={session.id} value={session.id}>
               {session.session_date}
             </option>
@@ -47,16 +49,39 @@ export default async function MaterialsPage({
       </form>
       <ul className="card divide-y divide-line">
         {(materials as Material[] | null)?.map((material) => (
-          <li key={material.id} className="px-4 py-3">
-            <a
-              href={material.url}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-ink hover:text-accent"
+          <li key={material.id} className="flex flex-col gap-2 px-4 py-3">
+            <form
+              action={updateMaterial.bind(null, material.id)}
+              className="flex flex-wrap items-center gap-2"
             >
-              {material.label}
-            </a>{' '}
-            <span className="text-xs text-ink-soft">({material.kind})</span>
+              <input name="label" defaultValue={material.label} required className="field flex-1" />
+              <select
+                name="session_id"
+                defaultValue={material.session_id ?? ''}
+                className="field w-auto"
+              >
+                <option value="">No session</option>
+                {sessionList.map((session) => (
+                  <option key={session.id} value={session.id}>
+                    {session.session_date}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" className="btn-secondary">
+                Save
+              </button>
+            </form>
+            <div className="text-xs text-ink-soft">
+              <a
+                href={material.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-ink hover:text-accent"
+              >
+                {material.kind === 'file' ? 'View file' : 'View link'}
+              </a>{' '}
+              ({material.kind})
+            </div>
           </li>
         ))}
       </ul>

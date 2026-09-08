@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { addStudent, removeStudent } from '@/lib/actions/students'
+import { addStudent, removeStudent, updateStudent } from '@/lib/actions/students'
 import type { Student } from '@/lib/types'
 
 export default async function StudentsPage({
@@ -36,11 +36,23 @@ export default async function StudentsPage({
       </form>
       <ul className="card divide-y divide-line">
         {(students as Student[] | null)?.map((student) => (
-          <li key={student.id} className="flex items-center justify-between px-4 py-3">
-            <span className="text-ink">
-              <span className="mr-2 font-mono text-sm text-ink-soft">#{student.roll_number}</span>
-              {student.name}
-            </span>
+          <li key={student.id} className="flex items-center gap-2 px-4 py-3">
+            <form
+              action={updateStudent.bind(null, student.id)}
+              className="flex flex-1 items-center gap-2"
+            >
+              <input
+                name="roll_number"
+                type="number"
+                defaultValue={student.roll_number}
+                required
+                className="field w-20 font-mono"
+              />
+              <input name="name" defaultValue={student.name} required className="field flex-1" />
+              <button type="submit" className="btn-secondary">
+                Save
+              </button>
+            </form>
             <form action={removeStudent.bind(null, student.id)}>
               <button type="submit" className="text-sm font-medium text-siren hover:underline">
                 Remove

@@ -16,6 +16,19 @@ export async function addAssignment(formData: FormData) {
   revalidatePath('/teacher/assignments')
 }
 
+export async function updateAssignment(assignmentId: string, formData: FormData) {
+  const title = (formData.get('title') as string).trim()
+  if (!title) redirect('/teacher/assignments?error=Title+is+required')
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('assignments').update({ title }).eq('id', assignmentId)
+  if (error) {
+    redirect(`/teacher/assignments?error=${encodeURIComponent(error.message)}`)
+  }
+  revalidatePath('/teacher/assignments')
+  revalidatePath(`/teacher/assignments/${assignmentId}`)
+}
+
 export async function saveGrades(assignmentId: string, formData: FormData) {
   const supabase = await createClient()
   const { data: students } = await supabase.from('students').select('id').eq('active', true)

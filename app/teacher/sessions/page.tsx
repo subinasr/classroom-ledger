@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
-import { addSession } from '@/lib/actions/sessions'
+import { addSession, updateSession } from '@/lib/actions/sessions'
 import type { ClassSession } from '@/lib/types'
 
 export default async function SessionsPage({
@@ -29,9 +29,28 @@ export default async function SessionsPage({
       </form>
       <ul className="card divide-y divide-line">
         {(sessions as ClassSession[] | null)?.map((session) => (
-          <li key={session.id} className="px-4 py-3 font-mono text-sm text-ink">
-            {session.session_date}
-            {session.notes ? ` — ${session.notes}` : ''}
+          <li key={session.id} className="px-4 py-3">
+            <form
+              action={updateSession.bind(null, session.id)}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <input
+                name="session_date"
+                type="date"
+                defaultValue={session.session_date}
+                required
+                className="field w-auto font-mono"
+              />
+              <input
+                name="notes"
+                placeholder="Notes (optional)"
+                defaultValue={session.notes ?? ''}
+                className="field flex-1"
+              />
+              <button type="submit" className="btn-secondary">
+                Save
+              </button>
+            </form>
           </li>
         ))}
       </ul>

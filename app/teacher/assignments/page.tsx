@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { addAssignment } from '@/lib/actions/assignments'
+import { addAssignment, updateAssignment } from '@/lib/actions/assignments'
 import type { Assignment } from '@/lib/types'
 
 export default async function AssignmentsPage({
@@ -29,12 +29,21 @@ export default async function AssignmentsPage({
       </form>
       <ul className="card divide-y divide-line">
         {(assignments as Assignment[] | null)?.map((assignment) => (
-          <li key={assignment.id} className="px-4 py-3">
+          <li key={assignment.id} className="flex items-center gap-2 px-4 py-3">
+            <form
+              action={updateAssignment.bind(null, assignment.id)}
+              className="flex flex-1 items-center gap-2"
+            >
+              <input name="title" defaultValue={assignment.title} required className="field flex-1" />
+              <button type="submit" className="btn-secondary">
+                Save
+              </button>
+            </form>
             <Link
               href={`/teacher/assignments/${assignment.id}`}
-              className="font-medium text-ink hover:text-accent"
+              className="whitespace-nowrap text-sm font-medium text-ink hover:text-accent"
             >
-              {assignment.title}
+              Enter grades →
             </Link>
           </li>
         ))}

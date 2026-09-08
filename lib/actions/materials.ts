@@ -54,3 +54,20 @@ export async function addMaterial(formData: FormData) {
   revalidatePath('/teacher/materials')
   revalidatePath('/')
 }
+
+export async function updateMaterial(materialId: string, formData: FormData) {
+  const sessionId = (formData.get('session_id') as string) || null
+  const label = (formData.get('label') as string).trim()
+  if (!label) redirect('/teacher/materials?error=Label+is+required')
+
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('materials')
+    .update({ session_id: sessionId, label })
+    .eq('id', materialId)
+  if (error) {
+    redirect(`/teacher/materials?error=${encodeURIComponent(error.message)}`)
+  }
+  revalidatePath('/teacher/materials')
+  revalidatePath('/')
+}
