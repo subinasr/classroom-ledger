@@ -1,5 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
 import { buildStudentSummaries } from '@/lib/roster'
+import { Badge, Wordmark } from '@/components/Badge'
 import type {
   AttendanceRecord,
   BusinessIdea,
@@ -87,94 +88,108 @@ export default async function PublicDashboard() {
   }
   const sessionsNewestFirst = [...sessionList].reverse()
 
+  const gradeBadgeClass = (grade: number) =>
+    grade >= 80 ? 'badge-grade-good' : grade >= 60 ? 'badge-grade-mid' : 'badge-grade-low'
+
   return (
-    <main className="mx-auto max-w-3xl p-6">
-      <h1 className="mb-2 text-2xl font-semibold">Class dashboard</h1>
-      <p className="mb-6 text-slate-600">
-        {nextSession
-          ? `Next class: ${nextSession.session_date}${nextSession.notes ? ` — ${nextSession.notes}` : ''}`
-          : 'No upcoming class scheduled.'}
-      </p>
+    <main className="min-h-screen bg-paper">
+      <header className="bg-ink">
+        <div className="mx-auto flex max-w-5xl flex-col gap-2 px-6 py-8 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex items-center gap-3">
+            <Badge className="h-8 w-8 text-accent" />
+            <Wordmark className="text-xl text-paper sm:text-2xl" />
+          </div>
+          <p className="font-mono text-sm text-paper/70">
+            {nextSession
+              ? `Next class: ${nextSession.session_date}${
+                  nextSession.notes ? ` — ${nextSession.notes}` : ''
+                }`
+              : 'No upcoming class scheduled.'}
+          </p>
+        </div>
+      </header>
 
-      <h2 className="mb-3 text-lg font-semibold">Progress</h2>
-      <div className="mb-8 overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b text-left text-sm text-slate-500">
-              <th className="py-2">Name</th>
-              <th className="py-2">Grade</th>
-              <th className="py-2">Attendance</th>
-              <th className="py-2">Participation</th>
-              <th className="py-2">Business idea</th>
-            </tr>
-          </thead>
-          <tbody>
-            {roster.map(
-              ({
-                student,
-                finalGrade,
-                idea,
-                presentCount,
-                totalSessions,
-                participationScore,
-              }) => (
-                <tr key={student.id} className="border-b align-top">
-                  <td className="py-2">{student.name}</td>
-                  <td className="py-2">{finalGrade.toFixed(1)}</td>
-                  <td className="py-2">{`${presentCount}/${totalSessions}`}</td>
-                  <td className="py-2">{participationScore?.toFixed(1) ?? '—'}</td>
-                  <td className="py-2">
-                    {idea?.title || '—'}
-                    {idea?.description ? (
-                      <span className="block text-xs text-slate-500">{idea.description}</span>
-                    ) : null}
-                  </td>
-                </tr>
-              )
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <h2 className="mb-3 text-lg font-semibold">Materials</h2>
-      {materialList.length === 0 ? (
-        <p className="text-slate-600">No materials posted yet.</p>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {sessionsNewestFirst.map((session) => {
-            const sessionMaterials = materialsBySession.get(session.id)
-            if (!sessionMaterials || sessionMaterials.length === 0) return null
-            return (
-              <section key={session.id}>
-                <h3 className="mb-2 text-sm font-medium text-slate-600">{session.session_date}</h3>
-                <ul className="divide-y rounded border bg-white">
-                  {sessionMaterials.map((material) => (
-                    <li key={material.id} className="px-4 py-2">
-                      <a href={material.url} target="_blank" rel="noreferrer" className="underline">
-                        {material.label}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
+      <div className="mx-auto max-w-5xl px-6 py-10">
+        <h2 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+          Progress
+        </h2>
+        <div className="mb-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {roster.map(
+            ({ student, finalGrade, idea, presentCount, totalSessions, participationScore }) => (
+              <div key={student.id} className="card flex flex-col gap-3 p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="font-display text-base font-bold text-ink">{student.name}</h3>
+                  <span className={gradeBadgeClass(finalGrade)}>{finalGrade.toFixed(1)}</span>
+                </div>
+                <div className="flex gap-4 font-mono text-sm text-ink-soft">
+                  <span>{`Attendance ${presentCount}/${totalSessions}`}</span>
+                  <span>{`Participation ${participationScore?.toFixed(1) ?? '—'}`}</span>
+                </div>
+                {idea?.title && (
+                  <div className="border-t border-line pt-3">
+                    <p className="text-sm font-semibold text-ink">{idea.title}</p>
+                    {idea.description && (
+                      <p className="mt-1 text-sm text-ink-soft">{idea.description}</p>
+                    )}
+                  </div>
+                )}
+              </div>
             )
-          })}
-          {unattachedMaterials.length > 0 && (
-            <section>
-              <h3 className="mb-2 text-sm font-medium text-slate-600">Unattached</h3>
-              <ul className="divide-y rounded border bg-white">
-                {unattachedMaterials.map((material) => (
-                  <li key={material.id} className="px-4 py-2">
-                    <a href={material.url} target="_blank" rel="noreferrer" className="underline">
-                      {material.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </section>
           )}
         </div>
-      )}
+
+        <h2 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+          Materials
+        </h2>
+        {materialList.length === 0 ? (
+          <p className="text-ink-soft">No materials posted yet.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {sessionsNewestFirst.map((session) => {
+              const sessionMaterials = materialsBySession.get(session.id)
+              if (!sessionMaterials || sessionMaterials.length === 0) return null
+              return (
+                <div key={session.id} className="card p-5">
+                  <h3 className="mb-3 font-mono text-sm font-medium text-ink-soft">
+                    {session.session_date}
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {sessionMaterials.map((material) => (
+                      <a
+                        key={material.id}
+                        href={material.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent hover:text-accent"
+                      >
+                        {material.label}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+            {unattachedMaterials.length > 0 && (
+              <div className="card p-5">
+                <h3 className="mb-3 font-mono text-sm font-medium text-ink-soft">Unattached</h3>
+                <div className="flex flex-wrap gap-2">
+                  {unattachedMaterials.map((material) => (
+                    <a
+                      key={material.id}
+                      href={material.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:border-accent hover:text-accent"
+                    >
+                      {material.label}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </main>
   )
 }

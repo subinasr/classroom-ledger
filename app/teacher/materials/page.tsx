@@ -21,10 +21,16 @@ export default async function MaterialsPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 text-lg font-semibold">Materials</h1>
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      <form action={addMaterial} encType="multipart/form-data" className="mb-6 flex flex-col gap-2">
-        <select name="session_id" className="rounded border px-3 py-2">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+        Materials
+      </h1>
+      {error && <p className="banner-error">{error}</p>}
+      <form
+        action={addMaterial}
+        encType="multipart/form-data"
+        className="card mb-6 flex flex-col gap-2 p-4"
+      >
+        <select name="session_id" className="field">
           <option value="">No session</option>
           {(sessions as ClassSession[] | null)?.map((session) => (
             <option key={session.id} value={session.id}>
@@ -32,20 +38,25 @@ export default async function MaterialsPage({
             </option>
           ))}
         </select>
-        <input name="label" placeholder="Label" required className="rounded border px-3 py-2" />
-        <input name="link" placeholder="Link (Google Drive, etc.)" className="rounded border px-3 py-2" />
-        <input name="file" type="file" className="rounded border px-3 py-2" />
-        <button type="submit" className="rounded bg-slate-900 px-3 py-2 text-white">
+        <input name="label" placeholder="Label" required className="field" />
+        <input name="link" placeholder="Link (Google Drive, etc.)" className="field" />
+        <input name="file" type="file" className="field" />
+        <button type="submit" className="btn-primary">
           Add material
         </button>
       </form>
-      <ul className="divide-y rounded border bg-white">
+      <ul className="card divide-y divide-line">
         {(materials as Material[] | null)?.map((material) => (
-          <li key={material.id} className="px-4 py-2">
-            <a href={material.url} target="_blank" rel="noreferrer" className="underline">
+          <li key={material.id} className="px-4 py-3">
+            <a
+              href={material.url}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-ink hover:text-accent"
+            >
               {material.label}
             </a>{' '}
-            <span className="text-xs text-slate-500">({material.kind})</span>
+            <span className="text-xs text-ink-soft">({material.kind})</span>
           </li>
         ))}
       </ul>

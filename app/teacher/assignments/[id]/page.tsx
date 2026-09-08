@@ -31,12 +31,14 @@ export default async function AssignmentGradesPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 text-lg font-semibold">{(assignment as Assignment).title} — scores</h1>
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      <form action={saveGrades.bind(null, id)} className="flex flex-col gap-2">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+        {(assignment as Assignment).title} — scores
+      </h1>
+      {error && <p className="banner-error">{error}</p>}
+      <form action={saveGrades.bind(null, id)} className="card flex flex-col divide-y divide-line">
         {(students as Student[] | null)?.map((student) => (
-          <label key={student.id} className="flex items-center justify-between gap-4">
-            <span>{student.name}</span>
+          <label key={student.id} className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-ink">{student.name}</span>
             <input
               type="number"
               name={`score-${student.id}`}
@@ -44,13 +46,15 @@ export default async function AssignmentGradesPage({
               max={100}
               step="0.1"
               defaultValue={scoreByStudent.get(student.id) ?? ''}
-              className="w-24 rounded border px-2 py-1"
+              className="field w-24 font-mono"
             />
           </label>
         ))}
-        <button type="submit" className="mt-4 rounded bg-slate-900 px-3 py-2 text-white">
-          Save grades
-        </button>
+        <div className="px-4 py-3">
+          <button type="submit" className="btn-primary">
+            Save grades
+          </button>
+        </div>
       </form>
     </div>
   )

@@ -11,11 +11,16 @@ export default async function AttendanceIndexPage() {
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 text-lg font-semibold">Attendance</h1>
-      <ul className="divide-y rounded border bg-white">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+        Attendance
+      </h1>
+      <ul className="card divide-y divide-line">
         {(sessions as ClassSession[] | null)?.map((session) => (
-          <li key={session.id} className="px-4 py-2">
-            <Link href={`/teacher/attendance/${session.id}`} className="underline">
+          <li key={session.id} className="px-4 py-3">
+            <Link
+              href={`/teacher/attendance/${session.id}`}
+              className="font-mono text-sm font-medium text-ink hover:text-accent"
+            >
               {session.session_date}
             </Link>
           </li>

@@ -31,20 +31,20 @@ export default async function AttendancePage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 text-lg font-semibold">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
         Attendance — {(session as ClassSession).session_date}
       </h1>
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      <form action={saveAttendance.bind(null, id)} className="flex flex-col gap-3">
+      {error && <p className="banner-error">{error}</p>}
+      <form action={saveAttendance.bind(null, id)} className="card flex flex-col divide-y divide-line">
         {(students as Student[] | null)?.map((student) => {
           const existing = recordByStudent.get(student.id)
           return (
-            <div key={student.id} className="flex items-center gap-3">
-              <span className="w-32">{student.name}</span>
+            <div key={student.id} className="flex items-center gap-3 px-4 py-3">
+              <span className="w-32 text-ink">{student.name}</span>
               <select
                 name={`status-${student.id}`}
                 defaultValue={existing?.status ?? 'present'}
-                className="rounded border px-2 py-1"
+                className="field w-auto"
               >
                 <option value="present">Present</option>
                 <option value="absent">Absent</option>
@@ -54,14 +54,16 @@ export default async function AttendancePage({
                 name={`note-${student.id}`}
                 placeholder="Note"
                 defaultValue={existing?.note ?? ''}
-                className="flex-1 rounded border px-2 py-1"
+                className="field flex-1"
               />
             </div>
           )
         })}
-        <button type="submit" className="mt-4 rounded bg-slate-900 px-3 py-2 text-white">
-          Save attendance
-        </button>
+        <div className="px-4 py-3">
+          <button type="submit" className="btn-primary">
+            Save attendance
+          </button>
+        </div>
       </form>
     </div>
   )

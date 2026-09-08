@@ -17,29 +17,33 @@ export default async function WeightsPage({
 
   return (
     <div className="max-w-sm">
-      <h1 className="mb-4 text-lg font-semibold">Grade weights</h1>
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      <p className="mb-4 text-sm text-slate-500">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+        Grade weights
+      </h1>
+      {error && <p className="banner-error">{error}</p>}
+      <p className="mb-4 text-sm text-ink-soft">
         Weights don&apos;t need to add up to 100 — the final grade is normalized
         against whatever weight is actually set.
       </p>
-      <form action={saveWeights} className="flex flex-col gap-3">
+      <form action={saveWeights} className="card flex flex-col divide-y divide-line">
         {(['assignments', 'attendance', 'participation'] as const).map((category) => (
-          <label key={category} className="flex items-center justify-between">
-            <span className="capitalize">{category}</span>
+          <label key={category} className="flex items-center justify-between px-4 py-3">
+            <span className="capitalize text-ink">{category}</span>
             <input
               type="number"
               name={`weight-${category}`}
               defaultValue={weightByCategory.get(category) ?? 0}
               min={0}
               max={100}
-              className="w-20 rounded border px-2 py-1"
+              className="field w-20 font-mono"
             />
           </label>
         ))}
-        <button type="submit" className="mt-2 rounded bg-slate-900 px-3 py-2 text-white">
-          Save weights
-        </button>
+        <div className="px-4 py-3">
+          <button type="submit" className="btn-primary">
+            Save weights
+          </button>
+        </div>
       </form>
     </div>
   )

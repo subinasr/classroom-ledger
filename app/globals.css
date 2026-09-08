@@ -1,3 +1,70 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  --color-ink: 27 30 43;
+  --color-ink-soft: 91 95 115;
+  --color-paper: 247 245 240;
+  --color-paper-raised: 255 255 255;
+  --color-line: 228 224 214;
+  --color-accent: 180 134 10;
+  --color-accent-soft: 245 230 190;
+  --color-siren: 200 68 32;
+  --color-siren-soft: 251 220 209;
+  --color-verified: 35 128 55;
+  --color-verified-soft: 217 239 221;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ink: 240 238 232;
+    --color-ink-soft: 168 172 188;
+    --color-paper: 17 19 27;
+    --color-paper-raised: 27 30 41;
+    --color-line: 48 52 66;
+    --color-accent: 224 178 61;
+    --color-accent-soft: 61 49 20;
+    --color-siren: 232 121 92;
+    --color-siren-soft: 58 34 27;
+    --color-verified: 92 191 112;
+    --color-verified-soft: 27 51 32;
+  }
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-md bg-accent px-4 py-2 font-sans font-semibold text-ink transition hover:brightness-95 disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-md border border-line bg-paper-raised px-4 py-2 font-sans font-medium text-ink transition hover:bg-line/30;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center rounded-md px-3 py-1.5 font-sans text-sm font-medium text-ink-soft transition hover:text-ink;
+  }
+  .field {
+    @apply w-full rounded-md border border-line bg-paper-raised px-3 py-2 font-sans text-ink placeholder:text-ink-soft focus:outline-none focus:ring-2 focus:ring-accent;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-paper-raised shadow-sm;
+  }
+  .banner-error {
+    @apply mb-4 rounded-md border border-siren/30 bg-siren-soft px-4 py-3 font-sans text-sm text-siren;
+  }
+  .badge-grade-good {
+    @apply inline-flex items-center rounded-full bg-verified-soft px-2.5 py-0.5 font-mono text-sm font-medium text-verified;
+  }
+  .badge-grade-mid {
+    @apply inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 font-mono text-sm font-medium text-accent;
+  }
+  .badge-grade-low {
+    @apply inline-flex items-center rounded-full bg-siren-soft px-2.5 py-0.5 font-mono text-sm font-medium text-siren;
+  }
+  .nav-link {
+    @apply rounded-md px-3 py-1.5 font-sans text-sm font-medium text-paper/80 transition hover:bg-paper/10 hover:text-paper;
+  }
+}

@@ -23,32 +23,34 @@ export default async function BusinessIdeasPage({
 
   return (
     <div className="max-w-lg">
-      <h1 className="mb-4 text-lg font-semibold">Business ideas</h1>
-      {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
-      <div className="flex flex-col gap-6">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+        Business ideas
+      </h1>
+      {error && <p className="banner-error">{error}</p>}
+      <div className="flex flex-col gap-4">
         {(students as Student[] | null)?.map((student) => {
           const idea = ideaByStudent.get(student.id)
           return (
             <form
               key={student.id}
               action={saveBusinessIdea.bind(null, student.id)}
-              className="rounded border bg-white p-4"
+              className="card p-4"
             >
-              <h2 className="mb-2 font-medium">{student.name}</h2>
+              <h2 className="mb-3 font-display font-bold text-ink">{student.name}</h2>
               <input
                 name="title"
                 placeholder="Idea title"
                 defaultValue={idea?.title ?? ''}
-                className="mb-2 w-full rounded border px-3 py-2"
+                className="field mb-2"
               />
               <textarea
                 name="description"
                 placeholder="Idea description"
                 defaultValue={idea?.description ?? ''}
                 rows={3}
-                className="mb-2 w-full rounded border px-3 py-2"
+                className="field mb-3"
               />
-              <button type="submit" className="rounded bg-slate-900 px-3 py-2 text-white">
+              <button type="submit" className="btn-primary">
                 Save
               </button>
             </form>
