@@ -15,6 +15,17 @@ export default async function StudentsPage({
     .eq('active', true)
     .order('roll_number')
 
+  // roll_number is unique across all students regardless of active status,
+  // so the next suggested value must account for removed students too.
+  const { data: highestRollNumber } = await supabase
+    .from('students')
+    .select('roll_number')
+    .order('roll_number', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const nextRollNumber = (highestRollNumber?.roll_number ?? 0) + 1
+
   return (
     <div className="max-w-lg">
       <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
@@ -25,7 +36,7 @@ export default async function StudentsPage({
         <input
           name="roll_number"
           type="number"
-          placeholder="Roll #"
+          defaultValue={nextRollNumber}
           required
           className="field w-24 font-mono"
         />
