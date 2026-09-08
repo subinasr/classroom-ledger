@@ -1,6 +1,7 @@
 export interface Student {
   id: string
   name: string
+  roll_number: number
   active: boolean
   created_at: string
 }

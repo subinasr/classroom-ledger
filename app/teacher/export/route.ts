@@ -37,7 +37,7 @@ export async function GET() {
     { data: participation },
     { data: weights },
   ] = await Promise.all([
-    supabase.from('students').select('*').eq('active', true).order('name'),
+    supabase.from('students').select('*').eq('active', true).order('roll_number'),
     supabase.from('grade_entries').select('*'),
     supabase.from('attendance_records').select('*'),
     supabase.from('participation_entries').select('*'),
@@ -52,13 +52,21 @@ export async function GET() {
     (weights as GradeWeight[] | null) ?? []
   )
 
-  const header = ['Name', 'Final Grade', 'Attendance %', 'Sessions Present', 'Sessions Total']
+  const header = [
+    'Roll #',
+    'Name',
+    'Final Grade',
+    'Attendance %',
+    'Sessions Present',
+    'Sessions Total',
+  ]
   const rows = summaries.map(({ student, finalGrade, attendanceRecords }) => {
     const present = attendanceRecords.filter(
       (record: AttendanceRecord) => record.status !== 'absent'
     ).length
 
     return [
+      String(student.roll_number),
       student.name,
       finalGrade.toFixed(1),
       attendancePercent(attendanceRecords).toFixed(0),

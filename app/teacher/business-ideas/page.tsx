@@ -13,7 +13,7 @@ export default async function BusinessIdeasPage({
     .from('students')
     .select('*')
     .eq('active', true)
-    .order('name')
+    .order('roll_number')
 
   const { data: ideas } = await supabase.from('business_ideas').select('*')
 
@@ -36,7 +36,12 @@ export default async function BusinessIdeasPage({
               action={saveBusinessIdea.bind(null, student.id)}
               className="card p-4"
             >
-              <h2 className="mb-3 font-display font-bold text-ink">{student.name}</h2>
+              <h2 className="mb-3 font-display font-bold text-ink">
+                <span className="mr-2 font-mono text-sm font-normal text-ink-soft">
+                  #{student.roll_number}
+                </span>
+                {student.name}
+              </h2>
               <input
                 name="title"
                 placeholder="Idea title"

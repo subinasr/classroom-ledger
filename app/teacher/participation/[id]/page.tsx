@@ -21,7 +21,7 @@ export default async function ParticipationPage({
     .from('students')
     .select('*')
     .eq('active', true)
-    .order('name')
+    .order('roll_number')
 
   const { data: entries } = await supabase
     .from('participation_entries')
@@ -44,7 +44,10 @@ export default async function ParticipationPage({
       >
         {(students as Student[] | null)?.map((student) => (
           <label key={student.id} className="flex items-center justify-between gap-4 px-4 py-3">
-            <span className="text-ink">{student.name}</span>
+            <span className="text-ink">
+              <span className="mr-2 font-mono text-sm text-ink-soft">#{student.roll_number}</span>
+              {student.name}
+            </span>
             <input
               type="number"
               name={`score-${student.id}`}

@@ -13,7 +13,7 @@ export default async function StudentsPage({
     .from('students')
     .select('*')
     .eq('active', true)
-    .order('name')
+    .order('roll_number')
 
   return (
     <div className="max-w-lg">
@@ -22,7 +22,14 @@ export default async function StudentsPage({
       </h1>
       {error && <p className="banner-error">{error}</p>}
       <form action={addStudent} className="mb-6 flex gap-2">
-        <input name="name" placeholder="Student name" required className="field" />
+        <input
+          name="roll_number"
+          type="number"
+          placeholder="Roll #"
+          required
+          className="field w-24 font-mono"
+        />
+        <input name="name" placeholder="Student name" required className="field flex-1" />
         <button type="submit" className="btn-primary">
           Add
         </button>
@@ -30,7 +37,10 @@ export default async function StudentsPage({
       <ul className="card divide-y divide-line">
         {(students as Student[] | null)?.map((student) => (
           <li key={student.id} className="flex items-center justify-between px-4 py-3">
-            <span className="text-ink">{student.name}</span>
+            <span className="text-ink">
+              <span className="mr-2 font-mono text-sm text-ink-soft">#{student.roll_number}</span>
+              {student.name}
+            </span>
             <form action={removeStudent.bind(null, student.id)}>
               <button type="submit" className="text-sm font-medium text-siren hover:underline">
                 Remove

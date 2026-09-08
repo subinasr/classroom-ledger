@@ -21,7 +21,7 @@ export default async function AssignmentGradesPage({
     .from('students')
     .select('*')
     .eq('active', true)
-    .order('name')
+    .order('roll_number')
 
   const { data: entries } = await supabase.from('grade_entries').select('*').eq('assignment_id', id)
 
@@ -38,7 +38,10 @@ export default async function AssignmentGradesPage({
       <form action={saveGrades.bind(null, id)} className="card flex flex-col divide-y divide-line">
         {(students as Student[] | null)?.map((student) => (
           <label key={student.id} className="flex items-center justify-between gap-4 px-4 py-3">
-            <span className="text-ink">{student.name}</span>
+            <span className="text-ink">
+              <span className="mr-2 font-mono text-sm text-ink-soft">#{student.roll_number}</span>
+              {student.name}
+            </span>
             <input
               type="number"
               name={`score-${student.id}`}

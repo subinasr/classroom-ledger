@@ -21,7 +21,7 @@ export default async function AttendancePage({
     .from('students')
     .select('*')
     .eq('active', true)
-    .order('name')
+    .order('roll_number')
 
   const { data: records } = await supabase.from('attendance_records').select('*').eq('session_id', id)
 
@@ -40,7 +40,10 @@ export default async function AttendancePage({
           const existing = recordByStudent.get(student.id)
           return (
             <div key={student.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="w-32 text-ink">{student.name}</span>
+              <span className="w-40 text-ink">
+                <span className="mr-2 font-mono text-sm text-ink-soft">#{student.roll_number}</span>
+                {student.name}
+              </span>
               <select
                 name={`status-${student.id}`}
                 defaultValue={existing?.status ?? 'present'}

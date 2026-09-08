@@ -25,7 +25,7 @@ export default async function PublicDashboard() {
     { data: sessions },
     { data: materials },
   ] = await Promise.all([
-    supabase.from('students').select('*').eq('active', true).order('name'),
+    supabase.from('students').select('*').eq('active', true).order('roll_number'),
     supabase.from('grade_entries').select('*'),
     supabase.from('attendance_records').select('*'),
     supabase.from('participation_entries').select('*'),
@@ -118,7 +118,12 @@ export default async function PublicDashboard() {
             ({ student, finalGrade, idea, presentCount, totalSessions, participationScore }) => (
               <div key={student.id} className="card flex flex-col gap-3 p-5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-display text-base font-bold text-ink">{student.name}</h3>
+                  <h3 className="font-display text-base font-bold text-ink">
+                    <span className="mr-2 font-mono text-sm font-normal text-ink-soft">
+                      #{student.roll_number}
+                    </span>
+                    {student.name}
+                  </h3>
                   <span className={gradeBadgeClass(finalGrade)}>{finalGrade.toFixed(1)}</span>
                 </div>
                 <div className="flex gap-4 font-mono text-sm text-ink-soft">
