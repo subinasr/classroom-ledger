@@ -2,6 +2,7 @@ import { createClient } from '@/lib/supabase/server'
 import { buildStudentSummaries } from '@/lib/roster'
 import { Badge, Wordmark } from '@/components/Badge'
 import type {
+  Assignment,
   AttendanceRecord,
   BusinessIdea,
   ClassSession,
@@ -11,6 +12,13 @@ import type {
   ParticipationEntry,
   Student,
 } from '@/lib/types'
+
+const ATTENDANCE_DOT_CLASS: Record<'present' | 'absent' | 'late' | 'unset', string> = {
+  unset: 'bg-line',
+  present: 'bg-verified',
+  absent: 'bg-siren',
+  late: 'bg-accent',
+}
 
 export default async function PublicDashboard() {
   const supabase = await createClient()
@@ -24,6 +32,7 @@ export default async function PublicDashboard() {
     { data: ideas },
     { data: sessions },
     { data: materials },
+    { data: assignments },
   ] = await Promise.all([
     supabase.from('students').select('*').eq('active', true).order('roll_number'),
     supabase.from('grade_entries').select('*'),
@@ -33,6 +42,7 @@ export default async function PublicDashboard() {
     supabase.from('business_ideas').select('*'),
     supabase.from('class_sessions').select('*').order('session_date', { ascending: true }),
     supabase.from('materials').select('*').order('created_at', { ascending: false }),
+    supabase.from('assignments').select('*').order('created_at', { ascending: true }),
   ])
 
   const today = new Date().toISOString().slice(0, 10)
@@ -91,6 +101,28 @@ export default async function PublicDashboard() {
   const gradeBadgeClass = (grade: number) =>
     grade >= 80 ? 'badge-grade-good' : grade >= 60 ? 'badge-grade-mid' : 'badge-grade-low'
 
+  const studentList = (students as Student[] | null) ?? []
+  const assignmentList = (assignments as Assignment[] | null) ?? []
+
+  const attendanceMap = new Map(
+    ((attendance as AttendanceRecord[] | null) ?? []).map((record) => [
+      `${record.student_id}:${record.session_id}`,
+      record.status,
+    ])
+  )
+  const participationMap = new Map(
+    ((participation as ParticipationEntry[] | null) ?? []).map((entry) => [
+      `${entry.student_id}:${entry.session_id}`,
+      entry.score,
+    ])
+  )
+  const gradeMap = new Map(
+    ((grades as GradeEntry[] | null) ?? []).map((entry) => [
+      `${entry.student_id}:${entry.assignment_id}`,
+      entry.score,
+    ])
+  )
+
   return (
     <main className="min-h-screen bg-paper">
       <header className="bg-ink">
@@ -142,6 +174,183 @@ export default async function PublicDashboard() {
             )
           )}
         </div>
+
+        <h2 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+          Attendance
+        </h2>
+        {sessionList.length === 0 ? (
+          <p className="mb-12 text-ink-soft">No sessions yet.</p>
+        ) : (
+          <div className="card mb-12 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className="sticky left-0 bg-paper-raised px-4 py-2 text-left font-mono text-xs text-ink-soft">
+                    Student
+                  </th>
+                  {sessionList.map((session) => (
+                    <th
+                      key={session.id}
+                      className="px-2 py-2 text-center font-mono text-xs text-ink-soft"
+                    >
+                      {session.session_date.slice(5)}
+                    </th>
+                  ))}
+                  <th className="px-3 py-2 text-center font-mono text-xs text-ink-soft">Present</th>
+                </tr>
+              </thead>
+              <tbody>
+                {studentList.map((student) => {
+                  const presentCount = sessionList.filter((session) => {
+                    const status = attendanceMap.get(`${student.id}:${session.id}`)
+                    return status && status !== 'absent'
+                  }).length
+
+                  return (
+                    <tr key={student.id} className="border-b border-line last:border-b-0">
+                      <td className="sticky left-0 whitespace-nowrap bg-paper-raised px-4 py-2 text-ink">
+                        <span className="mr-2 font-mono text-xs text-ink-soft">
+                          #{student.roll_number}
+                        </span>
+                        {student.name}
+                      </td>
+                      {sessionList.map((session) => {
+                        const status =
+                          (attendanceMap.get(`${student.id}:${session.id}`) as
+                            | 'present'
+                            | 'absent'
+                            | 'late'
+                            | undefined) ?? 'unset'
+                        return (
+                          <td key={session.id} className="px-2 py-2 text-center">
+                            <span
+                              title={status === 'unset' ? 'Not recorded' : status}
+                              className={`mx-auto inline-block h-3 w-3 rounded-full ${ATTENDANCE_DOT_CLASS[status]}`}
+                            />
+                          </td>
+                        )
+                      })}
+                      <td className="px-3 py-2 text-center font-mono text-ink">
+                        {presentCount}/{sessionList.length}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <h2 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+          Participation
+        </h2>
+        {sessionList.length === 0 ? (
+          <p className="mb-12 text-ink-soft">No sessions yet.</p>
+        ) : (
+          <div className="card mb-12 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className="sticky left-0 bg-paper-raised px-4 py-2 text-left font-mono text-xs text-ink-soft">
+                    Student
+                  </th>
+                  {sessionList.map((session) => (
+                    <th
+                      key={session.id}
+                      className="px-2 py-2 text-center font-mono text-xs text-ink-soft"
+                    >
+                      {session.session_date.slice(5)}
+                    </th>
+                  ))}
+                  <th className="px-3 py-2 text-center font-mono text-xs text-ink-soft">Avg</th>
+                </tr>
+              </thead>
+              <tbody>
+                {studentList.map((student) => {
+                  const scores = sessionList
+                    .map((session) => participationMap.get(`${student.id}:${session.id}`))
+                    .filter((score): score is number => score !== undefined)
+                  const avg = scores.length
+                    ? (scores.reduce((sum, s) => sum + s, 0) / scores.length).toFixed(1)
+                    : '—'
+
+                  return (
+                    <tr key={student.id} className="border-b border-line last:border-b-0">
+                      <td className="sticky left-0 whitespace-nowrap bg-paper-raised px-4 py-2 text-ink">
+                        <span className="mr-2 font-mono text-xs text-ink-soft">
+                          #{student.roll_number}
+                        </span>
+                        {student.name}
+                      </td>
+                      {sessionList.map((session) => (
+                        <td key={session.id} className="px-2 py-2 text-center font-mono text-ink">
+                          {participationMap.get(`${student.id}:${session.id}`)?.toFixed(1) ?? '—'}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2 text-center font-mono text-ink">{avg}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <h2 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
+          Assignments
+        </h2>
+        {assignmentList.length === 0 ? (
+          <p className="mb-12 text-ink-soft">No assignments yet.</p>
+        ) : (
+          <div className="card mb-12 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className="sticky left-0 bg-paper-raised px-4 py-2 text-left font-mono text-xs text-ink-soft">
+                    Student
+                  </th>
+                  {assignmentList.map((assignment) => (
+                    <th
+                      key={assignment.id}
+                      className="max-w-[8rem] truncate px-2 py-2 text-center font-mono text-xs text-ink-soft"
+                      title={assignment.title}
+                    >
+                      {assignment.title}
+                    </th>
+                  ))}
+                  <th className="px-3 py-2 text-center font-mono text-xs text-ink-soft">Avg</th>
+                </tr>
+              </thead>
+              <tbody>
+                {studentList.map((student) => {
+                  const scores = assignmentList
+                    .map((assignment) => gradeMap.get(`${student.id}:${assignment.id}`))
+                    .filter((score): score is number => score !== undefined)
+                  const avg = scores.length
+                    ? (scores.reduce((sum, s) => sum + s, 0) / scores.length).toFixed(1)
+                    : '—'
+
+                  return (
+                    <tr key={student.id} className="border-b border-line last:border-b-0">
+                      <td className="sticky left-0 whitespace-nowrap bg-paper-raised px-4 py-2 text-ink">
+                        <span className="mr-2 font-mono text-xs text-ink-soft">
+                          #{student.roll_number}
+                        </span>
+                        {student.name}
+                      </td>
+                      {assignmentList.map((assignment) => (
+                        <td key={assignment.id} className="px-2 py-2 text-center font-mono text-ink">
+                          {gradeMap.get(`${student.id}:${assignment.id}`)?.toFixed(1) ?? '—'}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2 text-center font-mono text-ink">{avg}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <h2 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-ink">
           Materials

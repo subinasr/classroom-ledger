@@ -29,33 +29,29 @@ export async function updateAssignment(assignmentId: string, formData: FormData)
   revalidatePath(`/teacher/assignments/${assignmentId}`)
 }
 
-export async function saveGrades(assignmentId: string, formData: FormData) {
+export async function saveGradesGrid(formData: FormData) {
   const supabase = await createClient()
   const { data: students } = await supabase.from('students').select('id').eq('active', true)
+  const { data: assignments } = await supabase.from('assignments').select('id')
 
-  const rows = (students ?? [])
-    .map((student) => {
-      const raw = formData.get(`score-${student.id}`)
-      if (raw === null || raw === '') return null
-      return {
-        student_id: student.id,
-        assignment_id: assignmentId,
-        score: Number(raw),
-      }
-    })
-    .filter((row): row is NonNullable<typeof row> => row !== null)
+  const rows: { student_id: string; assignment_id: string; score: number }[] = []
+  for (const student of students ?? []) {
+    for (const assignment of assignments ?? []) {
+      const raw = formData.get(`score-${student.id}-${assignment.id}`)
+      if (raw === null || raw === '') continue
+      rows.push({ student_id: student.id, assignment_id: assignment.id, score: Number(raw) })
+    }
+  }
 
   if (rows.length > 0) {
     const { error } = await supabase
       .from('grade_entries')
       .upsert(rows, { onConflict: 'student_id,assignment_id' })
     if (error) {
-      redirect(
-        `/teacher/assignments/${assignmentId}?error=${encodeURIComponent(error.message)}`
-      )
+      redirect(`/teacher/assignments?error=${encodeURIComponent(error.message)}`)
     }
   }
 
-  revalidatePath(`/teacher/assignments/${assignmentId}`)
+  revalidatePath('/teacher/assignments')
   revalidatePath('/')
 }

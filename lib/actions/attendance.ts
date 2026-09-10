@@ -25,3 +25,23 @@ export async function saveAttendance(sessionId: string, formData: FormData) {
   revalidatePath(`/teacher/attendance/${sessionId}`)
   revalidatePath('/')
 }
+
+export async function setAttendanceStatus(
+  studentId: string,
+  sessionId: string,
+  status: 'present' | 'absent' | 'late'
+) {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('attendance_records')
+    .upsert(
+      { student_id: studentId, session_id: sessionId, status },
+      { onConflict: 'student_id,session_id' }
+    )
+  if (error) {
+    redirect(`/teacher/attendance?error=${encodeURIComponent(error.message)}`)
+  }
+  revalidatePath('/teacher/attendance')
+  revalidatePath(`/teacher/attendance/${sessionId}`)
+  revalidatePath('/')
+}
