@@ -9,12 +9,18 @@
    and anon key from Project Settings → API.
 5. Run `npm install && npm run dev` to develop locally.
 
-## Deploy
+## Deployment
 
-1. Push this repository to GitHub.
-2. Import it into Vercel.
-3. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` as
-   environment variables in the Vercel project settings (same values as
-   `.env.local`).
-4. Deploy. The public dashboard is the root URL; the teacher console is
-   `/teacher/login`.
+**Where:** Production at https://classroom-ledger.vercel.app (root = public dashboard,
+`/teacher/login` = teacher console). GitHub: `subinasr/classroom-ledger` (private). Vercel
+project: `subina/classroom-ledger`.
+
+**How:** GitHub Actions (`.github/workflows/deploy.yml`) deploys to Vercel production on every
+push to the `deploy` branch. Manual fallback: `npx vercel --prod`.
+
+**Keys:**
+
+| Key | Lives in |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Vercel project env vars (Production/Preview/Development) + local `.env.local` |
+| `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | GitHub Actions repo secrets |
