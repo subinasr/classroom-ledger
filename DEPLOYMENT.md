@@ -27,33 +27,28 @@ Manage the two `NEXT_PUBLIC_*` vars via `vercel env ls` / `vercel env add` / `ve
 dashboard above. Manage the three GitHub Actions secrets via `gh secret list` / `gh secret set` /
 `gh secret remove` (repo: `subinasr/classroom-ledger`), or the GitHub Settings page above.
 
-## Redeploying
+## Deploying
 
-Auto-deploy on push is **not** wired up yet — Vercel couldn't link the GitHub repo automatically
-because the Vercel account has no GitHub login connection. Until that's fixed, deploy manually:
+There are two separate deploy paths — don't confuse them:
 
-```bash
-npx vercel --prod
-```
+1. **Automatic, via GitHub Actions CI (live)**: `.github/workflows/deploy.yml` deploys to Vercel
+   production automatically on every push to the `deploy` branch (not `main` — pushing to `main`
+   alone does not trigger anything). It runs `vercel pull` → `vercel build --prod` →
+   `vercel deploy --prebuilt --prod`, authenticated with the `VERCEL_TOKEN` /`VERCEL_ORG_ID` /
+   `VERCEL_PROJECT_ID` GitHub secrets (see Keys table above). To trigger a deploy:
+   `git push origin main:deploy`, or merge `main` into a persistent local `deploy` branch and
+   push that.
 
-To enable auto-deploy on push:
+2. **Manual, via local CLI (fallback)**: `npx vercel --prod` from this directory, any time.
+
+Vercel's own native Git integration (which would auto-deploy on push to `main` independently of
+the CI workflow above) is **not** connected — `vercel link` couldn't link the GitHub repo because
+the Vercel account has no GitHub login connection. This is optional and separate from the CI
+workflow, which already covers automatic deploys. To connect it anyway:
 
 1. On vercel.com, go to Account Settings → Login Connections → add GitHub.
 2. Then run `vercel git connect` from this directory (or connect the repo from the project's
    Git settings tab in the dashboard).
-
-## CI/CD
-
-`.github/workflows/deploy.yml` deploys to Vercel production automatically on every push to the
-`deploy` branch (not `main` — pushing to `main` alone does not trigger a deploy). It runs
-`vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt --prod`.
-
-Required GitHub Actions secrets are set (see the Keys table above for what each one is and how
-to rotate it): `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
-
-Note: `vercel tokens create` cannot be used to generate `VERCEL_TOKEN` from the CLI in this
-account — it refused with "Cannot create tokens for this app". The token must be created
-manually at vercel.com/account/tokens.
 
 **Gotcha:** pushing a new or changed file under `.github/workflows/` requires the `workflow`
 OAuth scope on whatever token does the push — plain `repo` scope isn't enough, even with full
