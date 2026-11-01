@@ -1,5 +1,14 @@
 # Classroom Ledger
 
+The Next.js + Supabase app (`app/`, `lib/`, `components/`, `supabase/`) is the
+authoritative store for students, assignments, grades, attendance, and participation.
+
+[`submission-inbox/`](./submission-inbox) is a separate **local operator tool** that
+pulls assignment submissions from the teacher's Gmail and grades them per
+(student, assignment). It is not part of the Next.js build or the Vercel deploy. Its
+grades are destined for this app's `grade_entries` — see
+[`submission-inbox/INTEGRATION.md`](./submission-inbox/INTEGRATION.md).
+
 ## Setup
 
 1. Create a Supabase project at supabase.com.

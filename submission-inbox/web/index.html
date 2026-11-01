@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Submission Review</title>
+<style>
+  :root {
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --txt:#e6e8ec; --muted:#8b93a1; --accent:#4f8cff; --good:#36c08a;
+    --bad:#e2605f; --warn:#e0a44a; --chip:#262b36;
+    --sel:#20304d; --selunc:#3a2e18; --amber:#ffd27a; --amber-bd:#5a4a26;
+    --yeshover:#17311f; --nodim:#495063; --docbg:#ffffff;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f7fa; --panel:#ffffff; --panel2:#eef1f6; --line:#d7dde6;
+    --txt:#1b2028; --muted:#64707f; --accent:#2563eb; --good:#128a4c;
+    --bad:#d23b39; --warn:#b5730f; --chip:#eef1f6;
+    --sel:#dce9ff; --selunc:#fbefd6; --amber:#9a6a00; --amber-bd:#e5cf9a;
+    --yeshover:#dff3e8; --nodim:#aab2bf; --docbg:#ffffff;
+  }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt);
+    font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+  button, select, input { font:inherit; color:inherit; }
+  a { color:var(--accent); text-decoration:none; }
+  .app { display:grid; grid-template-columns:250px 1fr; height:100vh; }
+  #main { min-width:0; height:100vh; }
+  .col { overflow-y:auto; height:100vh; border-right:1px solid var(--line); }
+
+  header { padding:12px 14px; border-bottom:1px solid var(--line);
+    background:var(--panel); position:sticky; top:0; z-index:2; }
+  .h1row { display:flex; align-items:center; gap:8px; }
+  header h1 { font-size:15px; margin:0 0 2px; flex:1; }
+  .themebtn { padding:3px 8px; line-height:1; font-size:15px; }
+  header .meta { color:var(--muted); font-size:11px; }
+  .tabs { display:flex; gap:4px; margin-top:10px; }
+  .tab { flex:1; text-align:center; background:var(--panel2); border:1px solid var(--line);
+    border-radius:6px; padding:6px 4px; cursor:pointer; font-size:12px; }
+  .tab.active { border-color:var(--accent); background:var(--sel); font-weight:600; }
+  .refetchrow { display:flex; align-items:center; gap:8px; margin-top:10px; }
+  .btn.refetch { background:var(--sel); border-color:var(--accent); }
+  .btn.refetch:disabled { opacity:.6; cursor:wait; border-color:var(--line); background:var(--panel2); }
+  .refetchedat { font-size:11px; color:var(--muted); }
+  .refetchedat.spin { color:var(--accent); }
+  .exportbar { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .ledgerbar { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .btn.ledger { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.ledger:disabled { opacity:.6; cursor:wait; }
+  .syncstatus { font-size:11px; color:var(--muted); }
+  .syncstatus.ok { color:var(--good); } .syncstatus.err { color:var(--bad); }
+  .btn { background:var(--panel2); border:1px solid var(--line); border-radius:6px;
+    padding:5px 10px; cursor:pointer; font-size:12px; }
+  .btn:hover { border-color:var(--accent); }
+  details.help { margin-top:8px; color:var(--muted); font-size:12px; }
+
+  .navitem { display:flex; justify-content:space-between; align-items:center; gap:8px;
+    padding:9px 14px; cursor:pointer; border-bottom:1px solid var(--line); }
+  .navitem:hover { background:var(--panel2); }
+  .navitem.active { background:var(--panel2); border-left:3px solid var(--accent); padding-left:11px; }
+  .navitem .count { font-size:11px; color:var(--muted); white-space:nowrap; }
+  .navitem .count b { color:var(--good); }
+  .navitem .count .gc { color:var(--amber); }
+  .navitem.uncredited .count b { color:var(--warn); }
+  .navitem.missing0 .count b { color:var(--bad); }
+
+  /* review split (assignment / student modes) */
+  #review { display:grid; grid-template-columns:340px 1fr; height:100vh; }
+  .sub { padding:11px 13px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .sub:hover { background:var(--panel2); }
+  .sub.active { background:var(--panel2); border-left:3px solid var(--accent); padding-left:10px; }
+  .sub .who { font-weight:600; }
+  .sub .when { color:var(--muted); font-size:11px; margin-top:1px; }
+  .sub .subj { color:var(--muted); font-size:12px; margin-top:4px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chips { margin-top:6px; display:flex; flex-wrap:wrap; gap:4px; }
+  .chip { background:var(--chip); border:1px solid var(--line); border-radius:11px; padding:1px 8px; font-size:11px; }
+  .chip.link { color:var(--amber); } .chip.note { color:var(--good); } .chip.badge { color:var(--muted); }
+  .sectionhead { padding:8px 13px; font-size:11px; text-transform:uppercase; letter-spacing:.06em;
+    color:var(--muted); background:var(--panel); position:sticky; top:0; z-index:1; }
+  .sectionhead.ok { color:var(--good); } .sectionhead.no { color:var(--bad); }
+  .missing { padding:8px 13px; color:var(--bad); font-size:12px; }
+  .missing span { display:inline-block; background:var(--chip); border-radius:10px; padding:1px 8px; margin:2px 3px 0 0; }
+  .emptyrow { padding:9px 13px; color:var(--bad); font-size:12px; border-bottom:1px solid var(--line); }
+
+  .viewer { display:flex; flex-direction:column; overflow:hidden; height:100vh; }
+  .vtools { padding:8px 12px; border-bottom:1px solid var(--line); background:var(--panel); }
+  .vtools .titlerow { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
+  .vtools .title { font-weight:600; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .btn.opentab { white-space:nowrap; text-decoration:none; }
+  .filetabs { display:flex; gap:4px; flex-wrap:wrap; }
+  .filetab { background:var(--chip); border:1px solid var(--line); border-radius:6px; padding:3px 9px; cursor:pointer; font-size:12px; }
+  .filetab.active { border-color:var(--accent); background:var(--sel); }
+  .filetab.linktab { color:var(--amber); }
+  .vbody { flex:1; display:grid; grid-template-columns:1fr 300px; min-height:0; }
+  iframe, .emptyview { width:100%; height:100%; border:0; background:var(--docbg); }
+  .emptyview { background:var(--panel); color:var(--muted); display:flex; align-items:center;
+    justify-content:center; text-align:center; padding:24px; }
+  .notes { border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0; }
+  .gradebar { display:flex; align-items:center; gap:8px; padding:10px 12px 4px; }
+  .gradebar .glabel { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .gradebar select { background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; }
+  .gradebar select:disabled { opacity:.5; }
+  .gradebar .gradeval { font-weight:700; color:var(--good); font-size:15px; }
+  .chip.grade { color:var(--amber); border-color:var(--amber-bd); }
+  .notes label { padding:9px 12px 4px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .notes textarea { flex:1; background:var(--panel2); border:0; color:var(--txt); padding:12px; resize:none; outline:none; font:13px/1.5 inherit; }
+  .notes .saved { font-size:11px; color:var(--good); padding:4px 12px; min-height:14px; }
+  .reassign { padding:8px 12px 12px; border-top:1px solid var(--line); background:var(--panel); }
+  .reassign .hdr { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:6px; }
+  .rbtns { display:flex; flex-direction:column; gap:4px; }
+  .rbtn { text-align:left; background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:6px 9px; cursor:pointer; font-size:12px; }
+  .rbtn:hover { border-color:var(--accent); } .rbtn.cur { border-color:var(--accent); background:var(--sel); font-weight:600; }
+  .rbtn.unc { color:var(--warn); } .rbtn.cur.unc { background:var(--selunc); border-color:var(--warn); }
+  .opennew { padding:6px 12px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; }
+
+  /* dashboard */
+  #dashboard { padding:18px 22px; overflow-y:auto; height:100vh; }
+  #dashboard h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:22px 0 10px; }
+  .tiles { display:flex; gap:12px; flex-wrap:wrap; }
+  .tile { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; min-width:150px; }
+  .tile .n { font-size:26px; font-weight:700; } .tile .l { color:var(--muted); font-size:12px; margin-top:2px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; cursor:pointer; }
+  .card:hover { border-color:var(--accent); }
+  .card .t { font-weight:600; margin-bottom:8px; } .card .pct { color:var(--muted); font-size:12px; margin-bottom:6px; }
+  .bar { height:8px; background:var(--panel2); border-radius:5px; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--good); }
+  .card .miss { color:var(--bad); font-size:11px; margin-top:8px; max-height:48px; overflow:hidden; }
+
+  table.matrix { border-collapse:collapse; width:100%; font-size:13px; }
+  table.matrix th, table.matrix td { border:1px solid var(--line); padding:6px 8px; text-align:center; white-space:nowrap; }
+  table.matrix th.s, table.matrix td.s { text-align:left; position:sticky; left:0; background:var(--panel); z-index:1; }
+  table.matrix thead th { position:sticky; top:0; background:var(--panel2); z-index:2; }
+  table.matrix thead th.s { z-index:3; background:var(--panel2); }
+  td.yes { color:var(--good); cursor:pointer; font-weight:700; } td.yes:hover { background:var(--yeshover); }
+  td.no { color:var(--nodim); } td.done { font-weight:600; }
+  .matrixwrap { max-height:62vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+</style>
+<script>
+  // apply saved theme before paint to avoid a flash
+  try { var _t=localStorage.getItem("subrev_theme"); if(_t) document.documentElement.dataset.theme=_t; } catch(e){}
+</script>
+</head>
+<body>
+<div class="app">
+  <aside class="col" id="nav">
+    <header>
+      <div class="h1row">
+        <h1>📬 Submission Review</h1>
+        <button class="btn themebtn" id="themebtn" title="Toggle light / dark">🌙</button>
+      </div>
+      <div class="meta" id="metaline"></div>
+      <div class="refetchrow">
+        <button class="btn refetch" id="refetchbtn">🔄 Refetch emails</button>
+        <span class="refetchedat" id="refetchedat"></span>
+      </div>
+      <div class="tabs">
+        <div class="tab" data-mode="dashboard">📊 Dashboard</div>
+        <div class="tab" data-mode="assign">📁 Assignment</div>
+        <div class="tab" data-mode="student">👤 Student</div>
+      </div>
+      <div class="exportbar">
+        <button class="btn" id="exportbtn">⤓ Export (one JSON)</button>
+      </div>
+      <div class="ledgerbar">
+        <button class="btn ledger" id="syncbtn">⬆ Send grades to Ledger</button>
+        <span class="syncstatus" id="syncstatus"></span>
+      </div>
+      <details class="help"><summary>Import / help</summary>
+        <p><b>Export notes+grades</b> writes a portable file (stable IDs per email &amp;
+        assignment). Import it on another machine to merge:</p>
+        <input type="file" id="importfile" accept="application/json">
+        <p style="margin-top:6px"><b>Send to Ledger</b> pushes only grades &amp; notes
+        to Supabase. Needs <code>SUPABASE_*</code> in <code>.env</code>.</p>
+        <p style="margin-top:6px">Full ZIP: <code>python3 make_export.py</code></p>
+      </details>
+    </header>
+    <div id="navlist"></div>
+  </aside>
+
+  <main id="main">
+    <section id="review">
+      <div class="col" id="list"></div>
+      <div class="viewer">
+        <div class="vtools">
+          <div class="titlerow">
+            <div class="title" id="vtitle">Select a submission</div>
+            <a class="btn opentab" id="opentab" target="_blank" rel="noopener" hidden>⤢ Open in new tab</a>
+          </div>
+          <div class="filetabs" id="filetabs"></div>
+        </div>
+        <div class="vbody">
+          <div id="viewerhost"><div class="emptyview">Pick a submission, then a file/link to read it here.</div></div>
+          <div class="notes">
+            <div class="gradebar">
+              <span class="glabel">Grade</span>
+              <select id="grade" disabled></select>
+              <span class="gradeval" id="gradeval"></span>
+              <span style="color:var(--muted);font-size:11px">/ 1</span>
+            </div>
+            <label>Notes for this submission</label>
+            <textarea id="notes" placeholder="Feedback, follow-ups…" disabled></textarea>
+            <div class="saved" id="savedmsg"></div>
+            <div class="reassign">
+              <div class="hdr">Assignment — click to move</div>
+              <div class="rbtns" id="rbtns"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="dashboard" hidden></section>
+  </main>
+</div>
+
+<script>
+const ASSIGNMENTS = [
+  "Business Idea",
+  "Assignment 1 · Prompting",
+  "Assignment 2 · SWOT Analysis",
+  "Assignment 3 · Launch Pitch",
+  "Classwork · Elevator Pitch",
+  "Uncredited",
+];
+const UNCREDITED = "Uncredited";
+// Only these three count toward grading/averages/completion.
+const GRADED = ["Assignment 1 · Prompting","Assignment 2 · SWOT Analysis","Assignment 3 · Launch Pitch"];
+const isGraded = a => GRADED.includes(a);
+const SHORT = {
+  "Business Idea":"Business Idea (ungraded)",
+  "Assignment 1 · Prompting":"A1 · Prompting",
+  "Assignment 2 · SWOT Analysis":"A2 · SWOT Analysis",
+  "Assignment 3 · Launch Pitch":"A3 · Launch Pitch",
+  "Classwork · Elevator Pitch":"Classwork (ungraded)",
+  "Uncredited":"✕ Uncredited",
+};
+const COLH = {
+  "Assignment 1 · Prompting":"A1 Prompting",
+  "Assignment 2 · SWOT Analysis":"A2 SWOT",
+  "Assignment 3 · Launch Pitch":"A3 Pitch",
+};
+const LS_NOTES="subrev_notes_v2", LS_OVR="subrev_overrides_v2", LS_GRADES="subrev_grades_v4";
+const GRADE_OPTS=[0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1];
+const GRADE_MAX=1;
+let DATA=null, SUBS=[], CUR=null;
+let MODE="dashboard", SELASSIGN="__ALL__", SELSTUDENT=null;
+const notes = JSON.parse(localStorage.getItem(LS_NOTES)||"{}");
+const overrides = JSON.parse(localStorage.getItem(LS_OVR)||"{}");
+// Grades are keyed per (student, assignment) — NOT per submission — so
+// resubmissions share one grade and it follows a reassignment.
+// seedGrades come from web/grades.json (bulk imports from the gradebook);
+// localGrades are in-app edits and take precedence (null = explicitly cleared).
+let seedGrades = {};
+const localGrades = JSON.parse(localStorage.getItem(LS_GRADES)||"{}");
+const GSEP="␟";
+const gradeKey = (student,a) => student+GSEP+a;
+function gradeFor(student,a){
+  const k=gradeKey(student,a);
+  if(k in localGrades) return localGrades[k];
+  if(k in seedGrades) return seedGrades[k];
+  return null;
+}
+const mergedGrades = () => ({...seedGrades, ...localGrades});
+const gradeSub = s => gradeFor(s.student, assignOf(s));   // grade of a submission's assignment
+const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
+const studentGradeList   = n => GRADED.map(a=>gradeFor(n,a)).filter(v=>v!=null);
+const assignmentGradeList = a => allStudents().map(n=>gradeFor(n,a)).filter(v=>v!=null);
+const fmtG = v => v==null ? "" : (Number.isInteger(v)?String(v):v.toFixed(1));
+
+const assignOf = s => overrides[s.id] || (ASSIGNMENTS.includes(s.assignment)?s.assignment:UNCREDITED);
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtDate = iso => iso ? new Date(iso).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}) : "unknown date";
+const fmtDay = iso => iso ? new Date(iso).toLocaleDateString(undefined,{month:"short",day:"numeric"}) : "?";
+
+function allStudents(){
+  const extra = [...new Set(SUBS.map(s=>s.student))].filter(n=>!DATA.roster.includes(n)).sort();
+  return [...DATA.roster, ...extra];
+}
+function subsOfStudent(n){ return SUBS.filter(s=>s.student===n).sort((a,b)=>b.ts-a.ts); }
+function doneSet(n){ return new Set(subsOfStudent(n).map(assignOf).filter(isGraded)); }
+function latestSub(n,a){ return subsOfStudent(n).find(s=>assignOf(s)===a) || null; }
+function itemsOf(s){
+  const items=[];
+  s.files.forEach(f=>items.push({label:f.filename, src:f.view||null, dl:f.path, kind:"file", provider:""}));
+  s.links.forEach(l=>items.push({label:"↗ "+l.kind, src:l.embed||null, dl:l.url, kind:"link", provider:l.kind}));
+  return items;
+}
+
+async function boot(){
+  DATA = await (await fetch("data.json?t="+Date.now())).json();
+  SUBS = DATA.submissions;
+  try { seedGrades = await (await fetch("grades.json?t="+Date.now())).json(); }
+  catch(e){ seedGrades = {}; }   // optional seed file
+  document.getElementById("metaline").textContent =
+    `${DATA.account} · ${SUBS.length} submissions`;
+  document.getElementById("refetchedat").textContent =
+    "Last refetched: " + fmtDate(DATA.generatedAt);
+  render();
+}
+
+async function refetch(){
+  const btn=document.getElementById("refetchbtn"), at=document.getElementById("refetchedat");
+  if(btn.disabled) return;
+  btn.disabled=true; btn.textContent="⏳ Refetching…";
+  at.classList.add("spin"); at.textContent="Pulling new emails — this can take ~1 min…";
+  try{
+    const r=await fetch("/api/refetch",{method:"POST"});
+    let out; try{ out=await r.json(); }catch(_){ throw new Error("server not reachable — is ./serve.sh running?"); }
+    if(!out.ok) throw new Error((out.script?out.script+": ":"")+(out.error||"refetch failed"));
+    await boot();                        // reloads data.json + re-renders
+    CUR=null;
+    at.style.color=""; at.textContent="Last refetched: "+fmtDate(out.generatedAt)+"  ✓ "+out.count+" submissions";
+  }catch(e){
+    at.textContent="Refetch failed — "+e.message+" · click to retry";
+    at.style.color="var(--bad)";
+    console.error("refetch error:", e);
+  }finally{
+    btn.disabled=false; btn.textContent="🔄 Refetch emails"; at.classList.remove("spin");
+  }
+}
+function render(){ renderTabs(); renderNav(); renderMain(); }
+function renderTabs(){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.mode===MODE));
+}
+
+// ---------------- nav ----------------
+function renderNav(){
+  const nav = document.getElementById("navlist");
+  if(MODE==="student"){
+    nav.innerHTML = allStudents().map(n=>{
+      const done = doneSet(n).size, total=subsOfStudent(n).length;
+      const cls = "navitem"+(n===SELSTUDENT?" active":"")+(done===0?" missing0":"");
+      return `<div class="${cls}" data-student="${esc(n)}"><span>${esc(n)}</span>
+        <span class="count"><b>${done}</b>/${GRADED.length} · ${total} sub</span></div>`;
+    }).join("");
+    return;
+  }
+  // assignment list (used by assign + dashboard modes)
+  const counts={}; ASSIGNMENTS.forEach(a=>counts[a]=new Set());
+  SUBS.forEach(s=>counts[assignOf(s)].add(s.student));
+  const roster=DATA.roster.length, all=new Set(SUBS.map(s=>s.student)).size;
+  let html=`<div class="navitem${SELASSIGN==='__ALL__'&&MODE==='assign'?' active':''}" data-assign="__ALL__">
+    <span>All assignments</span><span class="count"><b>${all}</b>/${roster}</span></div>`;
+  ASSIGNMENTS.forEach(a=>{
+    const graded=isGraded(a), active=(a===SELASSIGN&&MODE==='assign');
+    const g = graded ? assignmentGradeList(a).length : 0;
+    const cnt = graded
+      ? `<b>${counts[a].size}</b>/${roster} · <span class="gc" title="${g} graded">★${g}</span>`
+      : `<b>${counts[a].size}</b> · ungraded`;
+    html+=`<div class="navitem${active?' active':''}${graded?'':' uncredited'}" data-assign="${esc(a)}">
+      <span>${esc(SHORT[a])}</span><span class="count">${cnt}</span></div>`;
+  });
+  nav.innerHTML=html;
+}
+
+// ---------------- main ----------------
+function renderMain(){
+  const dash=document.getElementById("dashboard"), review=document.getElementById("review");
+  if(MODE==="dashboard"){ dash.hidden=false; review.style.display="none"; renderDashboard(); }
+  else { dash.hidden=true; review.style.display="grid"; renderList(); }
+}
+
+function subCard(s, withStudent=true){
+  const active=CUR&&CUR.id===s.id?" active":"";
+  const badges=[];
+  if(s.files.length) badges.push(`<span class="chip badge">${s.files.length} file${s.files.length>1?"s":""}</span>`);
+  s.links.forEach(l=>badges.push(`<span class="chip link">↗ ${esc(l.kind)}</span>`));
+  if(gradeSub(s)!=null) badges.push(`<span class="chip grade">★ ${fmtG(gradeSub(s))}</span>`);
+  if(notes[s.id]) badges.push(`<span class="chip note">✎ note</span>`);
+  return `<div class="sub${active}" data-sub="${esc(s.id)}">
+    <div class="who">${esc(withStudent?s.student:s.subject)}</div>
+    <div class="when">${fmtDate(s.date)}</div>
+    ${withStudent?`<div class="subj">${esc(s.subject)}</div>`:""}
+    <div class="chips">${badges.join("")}</div></div>`;
+}
+
+function renderList(){
+  const list=document.getElementById("list");
+  if(MODE==="student"){
+    if(!SELSTUDENT){ list.innerHTML=`<div class="sectionhead">Pick a student on the left</div>`; return; }
+    const savg=avg(studentGradeList(SELSTUDENT));
+    let html=`<div class="sectionhead">${esc(SELSTUDENT)} — ${doneSet(SELSTUDENT).size}/${GRADED.length} chapters${savg!=null?` · avg ★ ${savg.toFixed(2)}`:``}</div>`;
+    GRADED.forEach(a=>{
+      const subs=subsOfStudent(SELSTUDENT).filter(s=>assignOf(s)===a);
+      if(subs.length){
+        html+=`<div class="sectionhead ok">✓ ${esc(SHORT[a])}</div>`+subs.map(s=>subCard(s,false)).join("");
+      } else {
+        html+=`<div class="sectionhead no">✗ ${esc(SHORT[a])}</div><div class="emptyrow">Not submitted</div>`;
+      }
+    });
+    const extra=subsOfStudent(SELSTUDENT).filter(s=>!isGraded(assignOf(s)));
+    if(extra.length) html+=`<div class="sectionhead">Ungraded (Business Idea / Classwork / other)</div>`
+      +extra.map(s=>subCard(s,false)).join("");
+    list.innerHTML=html;
+    return;
+  }
+  // assignment mode
+  let subs=SUBS.filter(s=>SELASSIGN==="__ALL__"||assignOf(s)===SELASSIGN).sort((a,b)=>b.ts-a.ts);
+  const submitted=new Set(subs.map(s=>s.student));                 // unique students
+  const rosterIn=DATA.roster.filter(r=>submitted.has(r)).length;
+  const dup = subs.length>submitted.size ? ` · ${subs.length} submissions` : "";
+  const tag = isGraded(SELASSIGN) || SELASSIGN==="__ALL__" ? "" : " · ungraded";
+  let html=`<div class="sectionhead">${rosterIn}/${DATA.roster.length} students submitted${dup}${tag}</div>`
+    +subs.map(s=>subCard(s,true)).join("");
+  if(isGraded(SELASSIGN) || SELASSIGN==="__ALL__"){
+    const missing=DATA.roster.filter(r=>!submitted.has(r));
+    if(missing.length) html+=`<div class="sectionhead">Not submitted (${missing.length})</div>
+      <div class="missing">${missing.map(m=>`<span>${esc(m)}</span>`).join("")}</div>`;
+  }
+  list.innerHTML=html;
+}
+
+// ---------------- dashboard ----------------
+function renderDashboard(){
+  const roster=DATA.roster.length;
+  const submittedAny=new Set(SUBS.map(s=>s.student));
+  const counts={}; ASSIGNMENTS.forEach(a=>counts[a]=new Set());
+  SUBS.forEach(s=>counts[assignOf(s)].add(s.student));
+  const fullyDone = DATA.roster.filter(r=>doneSet(r).size===GRADED.length).length;
+
+  let html=`<div class="tiles">
+    <div class="tile"><div class="n">${SUBS.length}</div><div class="l">submissions</div></div>
+    <div class="tile"><div class="n">${submittedAny.size}/${roster}</div><div class="l">students submitted something</div></div>
+    <div class="tile"><div class="n">${fullyDone}/${roster}</div><div class="l">completed all ${GRADED.length}</div></div>
+    <div class="tile"><div class="n" style="color:var(--warn)">${counts[UNCREDITED].size}</div><div class="l">in Uncredited</div></div>
+  </div>`;
+
+  html+=`<h2>Per assignment</h2><div class="cards">`;
+  GRADED.forEach(a=>{
+    const have=counts[a].size, pct=Math.round(have/roster*100);
+    const missing=DATA.roster.filter(r=>!counts[a].has(r));
+    const glist=assignmentGradeList(a), gavg=avg(glist);
+    html+=`<div class="card" data-card="${esc(a)}">
+      <div class="t">${esc(SHORT[a])}</div>
+      <div class="pct">${have}/${roster} submitted · ${pct}%${gavg!=null?` · avg ★ ${gavg.toFixed(2)} (${glist.length} graded)`:``}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      ${missing.length?`<div class="miss">Missing: ${missing.map(esc).join(", ")}</div>`:`<div class="miss" style="color:var(--good)">Everyone submitted 🎉</div>`}
+    </div>`;
+  });
+  html+=`</div>`;
+
+  // completion matrix
+  html+=`<h2>Completion matrix <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">— click a ✓ to open it</span></h2>`;
+  html+=`<div class="matrixwrap"><table class="matrix"><thead><tr><th class="s">Student</th>`;
+  GRADED.forEach(a=>html+=`<th>${esc(COLH[a])}</th>`);
+  html+=`<th>Done</th><th>Avg ★</th><th>Extra</th></tr></thead><tbody>`;
+  allStudents().forEach(n=>{
+    const done=doneSet(n); const extra=subsOfStudent(n).filter(s=>!isGraded(assignOf(s))).length;
+    html+=`<tr><td class="s">${esc(n)}</td>`;
+    GRADED.forEach(a=>{
+      const g=gradeFor(n,a), s=latestSub(n,a), sub=done.has(a);
+      if(g!=null){
+        // graded — show the grade (dim if there's no matching submission)
+        html+=`<td class="yes" data-cell-student="${esc(n)}" data-cell-sub="${s?esc(s.id):''}" title="${esc(fmtDate(s&&s.date))} · grade ${fmtG(g)}" style="${sub?'':'opacity:.65'}">★ ${fmtG(g)}</td>`;
+      } else if(sub){
+        html+=`<td class="yes" data-cell-student="${esc(n)}" data-cell-sub="${esc(s.id)}" title="${esc(fmtDate(s&&s.date))} · ungraded">✓ <span style="color:var(--muted);font-weight:400">${fmtDay(s&&s.date)}</span></td>`;
+      } else html+=`<td class="no">–</td>`;
+    });
+    const dc = done.size===GRADED.length?"var(--good)":done.size===0?"var(--bad)":"var(--txt)";
+    const sa = avg(studentGradeList(n));
+    html+=`<td class="done" style="color:${dc}">${done.size}/${GRADED.length}</td>
+      <td style="color:var(--amber)">${sa!=null?sa.toFixed(2):""}</td><td>${extra||""}</td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  document.getElementById("dashboard").innerHTML=html;
+}
+
+// ---------------- viewer ----------------
+function openSub(id){
+  CUR=SUBS.find(s=>s.id===id); if(!CUR) return;
+  if(MODE==="dashboard"){ MODE="student"; SELSTUDENT=CUR.student; renderTabs(); renderNav(); renderMain(); }
+  else renderList();
+  document.getElementById("vtitle").textContent=`${CUR.student} — ${CUR.subject}`;
+  const items=itemsOf(CUR);
+  document.getElementById("filetabs").innerHTML=items.map((it,i)=>
+    `<span class="filetab ${it.kind==='link'?'linktab':''}" data-item="${i}">${esc(it.label)}</span>`).join("")
+    || `<span style="color:var(--muted);font-size:12px">No files or links</span>`;
+  const ta=document.getElementById("notes"); ta.disabled=false; ta.value=notes[id]||"";
+  document.getElementById("savedmsg").textContent="";
+  renderGrade();
+  renderReassign();
+  // Open the real submission first: a Google Doc/Drive link or a real file,
+  // never the email-notification body when there's actual content next to it.
+  const isBody = it => it.kind==="file" && /email_body/i.test(it.label);
+  let first = items.findIndex(it=>it.src && it.kind==="link");           // doc links first
+  if(first<0) first = items.findIndex(it=>it.src && !isBody(it));        // then real files
+  if(first<0) first = items.findIndex(it=>it.src);                       // then anything renderable
+  if(first>=0) showItem(first); else if(items.length) showItem(0);
+  else { document.getElementById("opentab").hidden=true;
+    document.getElementById("viewerhost").innerHTML=`<div class="emptyview">This submission has no file or link.</div>`; }
+}
+function showItem(i){
+  const it=itemsOf(CUR)[i];
+  document.querySelectorAll("#filetabs .filetab").forEach((el,idx)=>el.classList.toggle("active",idx===i));
+  // toolbar "open in new tab" button — always points at the current item
+  const ot=document.getElementById("opentab");
+  ot.hidden=false; ot.href=encodeURI(it.dl);
+  ot.textContent = it.kind==="link" ? `⤢ Open in ${it.provider}` : "⤢ Open in new tab";
+  const host=document.getElementById("viewerhost");
+  if(it.src){
+    host.innerHTML=`<iframe src="${encodeURI(it.src)}#view=FitH" title="${esc(it.label)}" allow="fullscreen"></iframe>
+      ${it.kind==="link"?'<div class="opennew" style="color:var(--muted)">Preview blank? Use “Open in '+esc(it.provider)+'” above.</div>':''}`;
+  } else {
+    host.innerHTML=`<div class="emptyview"><div><p><b>${esc(it.label)}</b></p>
+      <p>Can't preview this ${it.kind==="link"?"link":"format"} inline — use the button above.</p></div></div>`;
+  }
+}
+function renderGrade(){
+  const sel=document.getElementById("grade"), a=assignOf(CUR);
+  const lbl=document.querySelector(".gradebar .glabel");
+  if(!isGraded(a)){                 // ungraded bucket — no grade control
+    sel.disabled=true; sel.innerHTML=`<option>—</option>`;
+    lbl.textContent="Not graded";
+    document.getElementById("gradeval").textContent="";
+    return;
+  }
+  const cur=gradeSub(CUR);
+  sel.disabled=false;
+  sel.innerHTML=`<option value="">—</option>`+
+    GRADE_OPTS.map(v=>`<option value="${v}"${cur===v?" selected":""}>${fmtG(v)}</option>`).join("");
+  lbl.textContent="Grade · "+SHORT[a];
+  document.getElementById("gradeval").textContent = cur==null?"":fmtG(cur);
+}
+function setGrade(val){
+  if(!CUR) return;
+  const k=gradeKey(CUR.student, assignOf(CUR));   // grade the ASSIGNMENT, not the submission
+  if(val===""){ if(k in seedGrades) localGrades[k]=null; else delete localGrades[k]; }
+  else localGrades[k]=parseFloat(val);
+  localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
+  document.getElementById("gradeval").textContent = val===""?"":fmtG(parseFloat(val));
+  renderMain();      // refresh cards / matrix / averages
+}
+function renderReassign(){
+  const cur=assignOf(CUR);
+  document.getElementById("rbtns").innerHTML=ASSIGNMENTS.map(a=>{
+    const on=a===cur, unc=a===UNCREDITED;
+    return `<button class="rbtn ${on?'cur':''} ${unc?'unc':''}" data-move="${esc(a)}">${on?'● ':''}${esc(SHORT[a])}</button>`;
+  }).join("");
+}
+function moveTo(a){
+  if(!CUR) return;
+  if(a===CUR.assignment) delete overrides[CUR.id]; else overrides[CUR.id]=a;
+  localStorage.setItem(LS_OVR,JSON.stringify(overrides));
+  renderNav(); renderReassign(); renderMain();
+}
+
+// ---------------- notes autosave ----------------
+const ta=document.getElementById("notes"); let saveTimer=null;
+ta.addEventListener("input",()=>{
+  if(!CUR) return;
+  if(ta.value) notes[CUR.id]=ta.value; else delete notes[CUR.id];
+  localStorage.setItem(LS_NOTES,JSON.stringify(notes));
+  clearTimeout(saveTimer);
+  document.getElementById("savedmsg").textContent="saving…";
+  saveTimer=setTimeout(()=>{ document.getElementById("savedmsg").textContent="✓ saved"; if(MODE!=="dashboard") renderList(); },400);
+});
+
+// ---------------- events (delegation) ----------------
+document.querySelector(".tabs").addEventListener("click",e=>{
+  const el=e.target.closest("[data-mode]"); if(!el) return;
+  MODE=el.dataset.mode;
+  if(MODE==="student"&&!SELSTUDENT) SELSTUDENT=allStudents()[0];
+  render();
+});
+document.getElementById("navlist").addEventListener("click",e=>{
+  const a=e.target.closest("[data-assign]"), st=e.target.closest("[data-student]");
+  if(a){ MODE="assign"; SELASSIGN=a.dataset.assign; render(); }
+  else if(st){ MODE="student"; SELSTUDENT=st.dataset.student; render(); }
+});
+document.getElementById("list").addEventListener("click",e=>{
+  const el=e.target.closest("[data-sub]"); if(el) openSub(el.dataset.sub);
+});
+document.getElementById("dashboard").addEventListener("click",e=>{
+  const card=e.target.closest("[data-card]"), cell=e.target.closest("[data-cell-sub]");
+  if(cell && cell.dataset.cellSub){ openSub(cell.dataset.cellSub); }
+  else if(card){ MODE="assign"; SELASSIGN=card.dataset.card; render(); }
+});
+document.getElementById("filetabs").addEventListener("click",e=>{
+  const el=e.target.closest("[data-item]"); if(el) showItem(+el.dataset.item);
+});
+document.getElementById("rbtns").addEventListener("click",e=>{
+  const el=e.target.closest("[data-move]"); if(el) moveTo(el.dataset.move);
+});
+document.getElementById("grade").addEventListener("change",e=>setGrade(e.target.value));
+document.getElementById("exportbtn").addEventListener("click",exportState);
+document.getElementById("importfile").addEventListener("change",importState);
+document.getElementById("refetchbtn").addEventListener("click",refetch);
+document.getElementById("syncbtn").addEventListener("click",syncToLedger);
+
+// ---------------- theme ----------------
+const LS_THEME="subrev_theme";
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  try{ localStorage.setItem(LS_THEME,t); }catch(e){}
+  document.getElementById("themebtn").textContent = t==="light" ? "☀️" : "🌙";
+}
+applyTheme((()=>{ try{return localStorage.getItem(LS_THEME)||"dark";}catch(e){return "dark";} })());
+document.getElementById("themebtn").addEventListener("click",()=>
+  applyTheme(document.documentElement.dataset.theme==="light" ? "dark" : "light"));
+
+// ---------------- exports ----------------
+function download(name,text,type="text/plain"){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); URL.revokeObjectURL(a.href);
+}
+const localMaxTs = () => Math.max(0, ...SUBS.map(s=>s.ts||0));
+const tsToStr = ts => ts ? fmtDate(new Date(ts*1000).toISOString()) : "none yet";
+
+// Portable export: grades (per student+assignment), notes & reassignments (per
+// email, by stable Message-ID hash), plus the source's freshness so an import
+// on a machine that hasn't fetched those emails can refuse and prompt a refetch.
+function exportState(){
+  const refIds = new Set([...Object.keys(notes), ...Object.keys(overrides)]);
+  const refs = {};
+  SUBS.forEach(s=>{ if(refIds.has(s.id)) refs[s.id]={student:s.student, date:s.date, assignment:assignOf(s)}; });
+  const payload = {
+    schema:"submission-inbox", version:1,
+    exportedAt:new Date().toISOString(),
+    account:DATA.account||null,
+    sourceGeneratedAt:DATA.generatedAt||null,
+    maxEmailTs:localMaxTs(),          // newest email the exporter has fetched
+    notes, overrides, grades:mergedGrades(), refs,
+  };
+  download("submission-inbox-export.json", JSON.stringify(payload,null,2), "application/json");
+}
+function importState(ev){
+  const f=ev.target.files[0]; if(!f) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    let o; try{ o=JSON.parse(r.result); }catch(err){ alert("Bad file: "+err); return; }
+    const inNotes=o.notes||{}, inOvr=o.overrides||{}, inGrades=o.grades||{};
+    // Freshness guard: every email referenced by a note or reassignment must
+    // exist here, and we must not be behind the exporter's mailbox.
+    const localIds=new Set(SUBS.map(s=>s.id));
+    const refIds=new Set([...Object.keys(inNotes), ...Object.keys(inOvr)]);
+    const missing=[...refIds].filter(id=>!localIds.has(id));
+    const behind = (o.maxEmailTs && o.maxEmailTs>localMaxTs()) || missing.length>0;
+    if(behind){
+      alert("⚠ Your data is behind this export — import blocked.\n\n"+
+        "Newest email in file: "+tsToStr(o.maxEmailTs)+"\n"+
+        "Your newest email:    "+tsToStr(localMaxTs())+"\n"+
+        (missing.length? "\n"+missing.length+" noted/reassigned email(s) aren't on this machine yet.\n":"")+
+        "\nClick 🔄 Refetch emails to pull the latest, then import again.");
+      ev.target.value=""; return;
+    }
+    Object.assign(notes,inNotes); Object.assign(overrides,inOvr); Object.assign(localGrades,inGrades);
+    localStorage.setItem(LS_NOTES,JSON.stringify(notes));
+    localStorage.setItem(LS_OVR,JSON.stringify(overrides));
+    localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
+    render(); if(CUR) openSub(CUR.id);
+    alert("Imported: "+Object.keys(inNotes).length+" notes, "+
+      Object.keys(inOvr).length+" reassignments, "+Object.keys(inGrades).length+" grades.");
+    ev.target.value="";
+  };
+  r.readAsText(f);
+}
+
+// Push grades + notes for the graded assignments to the Classroom Ledger (Supabase).
+async function syncToLedger(){
+  const btn=document.getElementById("syncbtn"), st=document.getElementById("syncstatus");
+  if(btn.disabled) return;
+  if(!confirm("Send grades for the graded assignments to Classroom Ledger (Supabase)?\nThis upserts live grade data. (Notes stay local.)")) return;
+  const m=mergedGrades(), grades={};
+  for(const k in m){ if(isGraded(k.split(GSEP)[1])) grades[k]=m[k]; }   // grades only
+  btn.disabled=true; btn.textContent="⏳ Sending…"; st.className="syncstatus"; st.textContent="pushing to Supabase…";
+  try{
+    const r=await fetch("/api/sync",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({grades})});
+    let out; try{ out=await r.json(); }catch(_){ throw new Error("server not reachable — is ./serve.sh running?"); }
+    if(!out.ok) throw new Error(out.error||"sync failed");
+    const um=[];
+    if(out.unmatchedStudents?.length) um.push(out.unmatchedStudents.length+" student(s) unmatched");
+    if(out.unmatchedAssignments?.length) um.push(out.unmatchedAssignments.length+" assignment(s) unmatched");
+    st.className="syncstatus ok";
+    st.textContent="✓ Synced "+out.gradesSynced+" grades"+(um.length?" · "+um.join(", "):"");
+    if(um.length) console.warn("Unmatched — fix names/titles in the ledger:", out.unmatchedStudents, out.unmatchedAssignments);
+  }catch(e){ st.className="syncstatus err"; st.textContent="Sync failed: "+e.message; console.error("sync error:",e); }
+  finally{ btn.disabled=false; btn.textContent="⬆ Send grades to Ledger"; }
+}
+boot().catch(e=> document.body.innerHTML=`<pre style="padding:20px">Failed to load data.json — serve over HTTP with ./serve.sh\n\n${e}</pre>`);
+</script>
+</body>
+</html>

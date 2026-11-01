@@ -1,0 +1,57 @@
+# Classroom Ledger — context for Claude
+
+Two parts live in this repo:
+
+1. **The app** (`app/`, `lib/`, `components/`, `supabase/`) — Next.js 15 + Supabase +
+   Tailwind + TypeScript. The authoritative store for students, assignments, grades
+   (`grade_entries`), attendance, participation, and weights. Public dashboard at `/`,
+   teacher console at `/teacher`. Deploys to Vercel from the `deploy` branch
+   (`.github/workflows/deploy.yml`).
+
+2. **`submission-inbox/`** — a **local operator tool** (Python + static HTML, stdlib
+   only) that pulls assignment submissions from the teacher's Gmail over IMAP, lets the
+   teacher read and grade them, and pushes grades into the ledger. It is **not** part of
+   the Next build or the Vercel deploy. Full docs: `submission-inbox/README.md` and
+   `submission-inbox/INTEGRATION.md`.
+
+## Running
+
+- App: `npm install && npm run dev`.
+- Submission inbox: `cd submission-inbox && ./serve.sh` → http://localhost:8000/web/
+  (needs `submission-inbox/.env`, copied from `.env.example`).
+
+## Submission inbox — how it works & key decisions
+
+- **Pipeline:** `fetch.py` (IMAP, incremental; `--full` = clean re-download) →
+  `convert.py` (docx/pages → PDF) → `server.py` serves the app (localhost only) and
+  exposes `POST /api/refetch` and `POST /api/sync`.
+- **Assignments:** `Business Idea` (ungraded, preliminary), **`Assignment 1 · Prompting`**,
+  **`Assignment 2 · SWOT Analysis`**, **`Assignment 3 · Launch Pitch`** (the 3 graded),
+  `Classwork · Elevator Pitch` (ungraded), `Uncredited`. Classified by subject/date in
+  `fetch.py`; reassignable in the UI. Only the 3 graded ones count toward averages.
+- **Grades:** per **(student, assignment)**, scale **0–1** (step 0.1). Authored grades
+  seeded in `web/grades.json`; in-app edits live in browser localStorage, layered on top.
+- **Roster:** 26 students in `fetch.py:ROSTER`; former students dropped via `EXCLUDED`.
+  Counts reconcile (submitted + missing = 26 per graded assignment).
+- **Stable, machine-independent IDs:** each submission id = SHA1 of the email Message-ID;
+  grades keyed `"<student>␟<assignment>"` (`␟` = U+241F). So grades, notes, and
+  reassignments are portable across laptops that fetch the same mailbox.
+- **⬆ Send grades to Ledger:** button → `/api/sync` → upserts `grade_entries` (grades
+  **only**; notes stay local, not exposed to students). Needs `SUPABASE_URL` +
+  `SUPABASE_SERVICE_ROLE_KEY` in `submission-inbox/.env` (held by the local server,
+  never sent to the browser).
+- **Co-grader transfer:** one **Export (one JSON)** file carries grades + notes +
+  reassignments + freshness metadata. Import on another machine is **blocked** if it is
+  behind (references emails not fetched there, or an older mailbox) with a prompt to
+  refetch first.
+
+## Status / open items
+
+- `submission-inbox/` was merged in from the old standalone `subina-maam` folder (which
+  can now be deleted — its live data was copied into `submission-inbox/`).
+- Before the ledger sync works, Supabase must have matching `students` (names) and
+  `assignments` with the 3 titles above. Not yet created/verified.
+- Score scale: the tool uses 0–1; keep every ledger assignment on one scale so
+  `computeFinalGrade` (`lib/grading.ts`, which averages) isn't skewed — see INTEGRATION.md.
+- Possible next step: a `/teacher/submissions` route to fold the review UI into the app
+  and write `grade_entries` directly, retiring `web/grades.json`.

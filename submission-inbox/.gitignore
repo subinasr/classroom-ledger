@@ -1,0 +1,19 @@
+# Secrets — never commit.
+.env
+
+# Downloaded student work (large, regenerable via fetch.py) and PII.
+submissions/
+submissions_export.zip
+
+# App export files (re-exportable from the app; contain student data).
+submission-inbox-export.json
+submission-notes-backup.json
+
+# Generated manifest (regenerable via fetch.py; contains student data).
+web/data.json
+
+__pycache__/
+*.pyc
+
+# The root .gitignore has `.env*`, which would also hide the template. Keep it.
+!.env.example
