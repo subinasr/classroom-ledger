@@ -44,30 +44,45 @@ EXCLUDED = {"shradika", "aastha"}
 
 
 # ------------------------------------------------------- assignments ---------
-# 3 GRADED assignments + 2 ungraded buckets + a catch-all. Best-guess
-# classification from subject + date; reassign freely in the UI.
+# Graded exercises + ungraded buckets + a catch-all. Best-guess classification
+# from the subject's assignment code (see SUBMISSION_GUIDE.md), then keywords
+# and date; reassign freely in the UI.
 BIZ = "Business Idea"                       # preliminary assessment — NOT graded
 A1 = "Assignment 1 · Prompting"            # random question, prompt, re-verify, iterate
 A2 = "Assignment 2 · SWOT Analysis"
 A3 = "Assignment 3 · Launch Pitch"
 CLASS = "Classwork · Elevator Pitch"        # NOT graded
-EMAIL = "Email Challenge"                   # must be submitted, NOT graded
-PIVOT = "Pivot Tables"                      # graded
+EMAIL = "Email Challenge"                   # A4 · submitted but NOT graded
+PIVOT = "Pivot Tables"                      # A5 · graded
+DATACLEAN = "Data Cleaning"                 # A6 · graded (Himali Coffee dataset)
 A_UNCREDITED = "Uncredited"
-ASSIGNMENTS = [BIZ, A1, A2, A3, CLASS, EMAIL, PIVOT, A_UNCREDITED]
-GRADED = [A1, A2, A3, PIVOT]
+ASSIGNMENTS = [BIZ, A1, A2, A3, CLASS, EMAIL, PIVOT, DATACLEAN, A_UNCREDITED]
+GRADED = [A1, A2, A3, PIVOT, DATACLEAN]
+
+# Assignment code (A1–A6) -> bucket, matching the subject-line convention.
+CODE_MAP = {"1": A1, "2": A2, "3": A3, "4": EMAIL, "5": PIVOT, "6": DATACLEAN}
 
 
 def classify(subject, body, date_iso=""):
+    subj = (subject or "").lower()
     t = f"{subject} {body}".lower()
     d = (date_iso or "")[:10]
+    # Explicit code in the subject ("A4", "Assignment 4", per SUBMISSION_GUIDE.md).
+    # Most reliable — wins over keyword guesses; read from the subject only.
+    m = re.search(r"\b(?:a|assignment)\s*0*([1-6])\b", subj)
+    if m:
+        return CODE_MAP[m.group(1)]
     # Ungraded classwork (check "elevator" before generic "pitch").
     if "elevator" in t:
         return CLASS
     # Email Challenge (ungraded, but tracked).
     if any(k in t for k in ["email challenge", "email challange"]):
         return EMAIL
-    # Pivot Tables (ungraded, but tracked).
+    # Data Cleaning exercise (Himali Coffee dataset), from Oct 28 on.
+    if any(k in t for k in ["data cleaning", "cleaned data", "clean the data",
+                            "cleaning the data", "himali"]) and (not d or d >= "2026-10-28"):
+        return DATACLEAN
+    # Pivot Tables.
     if "pivot" in t:
         return PIVOT
     # Non-assignment extras.

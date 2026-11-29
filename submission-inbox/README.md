@@ -49,8 +49,9 @@ python3 convert.py    # convert docx/pages -> PDF for in-browser preview
 - **By Assignment / By Student** — browse submissions, read the document in an iframe
   (Google Docs/Drive/Canva links open inline, or "Open in new tab").
 - **Grading** — per (student, assignment), 0–1 in 0.1 steps. The graded assignments
-  (Prompting, SWOT, Launch Pitch, Pivot Tables) count toward averages; Business Idea,
-  Classwork and Email Challenge are ungraded.
+  (A1 Prompting, A2 SWOT, A3 Launch Pitch, A5 Pivot Tables, A6 Data Cleaning) count
+  toward averages; Business Idea, Classwork and A4 Email Challenge are ungraded. See
+  [ASSIGNMENTS.md](./ASSIGNMENTS.md) and [SUBMISSION_GUIDE.md](./SUBMISSION_GUIDE.md).
 - **Multi-assignment emails** — if one email has files for several assignments, use
   **Copy to…** under the open file to also count it for another assignment. The grade
   panel then shows one grade per assignment the email covers.
@@ -60,7 +61,7 @@ python3 convert.py    # convert docx/pages -> PDF for in-browser preview
 
 ## Sync grades to Classroom Ledger (the "⬆ Send grades to Ledger" button)
 
-Pushes **only grades** for the 3 graded assignments into Supabase `grade_entries`.
+Pushes **only grades** for the graded assignments into Supabase `grade_entries`.
 **Notes stay local** (not exposed to students). Everything else — fetching, files,
 the review UI, notes — stays on your machine.
 
@@ -68,7 +69,7 @@ Setup once:
 
 1. Make sure the ledger's `students` (names) and `assignments` (titles
    `Assignment 1 · Prompting`, `Assignment 2 · SWOT Analysis`,
-   `Assignment 3 · Launch Pitch`) exist and match.
+   `Assignment 3 · Launch Pitch`, `Pivot Tables`, `Data Cleaning`) exist and match.
 2. Put `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`.
 
 The service-role key stays in the local server (bound to `127.0.0.1`) and is never

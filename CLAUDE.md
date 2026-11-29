@@ -23,14 +23,20 @@ Two parts live in this repo:
 ## Submission inbox — how it works & key decisions
 
 - **Pipeline:** `fetch.py` (IMAP, incremental; `--full` = clean re-download) →
-  `convert.py` (docx/pages → PDF) → `server.py` serves the app (localhost only) and
+  `convert.py` (docx/pages → PDF; **spreadsheets are NOT converted** — rendered in the
+  browser as a table via SheetJS) → `server.py` serves the app (localhost only) and
   exposes `POST /api/refetch` and `POST /api/sync`.
-- **Assignments:** graded → **`Assignment 1 · Prompting`**, **`Assignment 2 · SWOT Analysis`**,
-  **`Assignment 3 · Launch Pitch`**, **`Pivot Tables`**. Ungraded → `Business Idea`
-  (preliminary), `Classwork · Elevator Pitch`, `Email Challenge` (tracked), `Uncredited`.
-  Classified by subject/date in `fetch.py`; reassignable in the UI. Only the graded ones
-  count toward averages. The graded set lives in `fetch.py:GRADED` and `web/index.html:GRADED`
-  (keep them in sync).
+- **UI:** left (nav) and right (notes) panels collapse (persisted); a "Show ungraded
+  only" filter hides already-graded work; xlsx/xls/csv/ods preview inline as a table.
+- **Assignments (A1–A6):** graded → **A1** `Assignment 1 · Prompting`, **A2**
+  `Assignment 2 · SWOT Analysis`, **A3** `Assignment 3 · Launch Pitch`, **A5** `Pivot Tables`,
+  **A6** `Data Cleaning` (Himali Coffee dataset, from Oct 28). Ungraded → `Business Idea`
+  (preliminary), `Classwork · Elevator Pitch`, **A4** `Email Challenge` (tracked), `Uncredited`.
+  Note A4/A5/A6 are display labels; internal bucket strings stay `Email Challenge` /
+  `Pivot Tables` / `Data Cleaning` so grade keys don't orphan. Classified first by the
+  subject's assignment code (`fetch.py:CODE_MAP`, per `SUBMISSION_GUIDE.md`), then keywords
+  and date; reassignable in the UI. Only graded ones count toward averages. The graded set
+  lives in `fetch.py:GRADED` and `web/index.html:GRADED` (keep in sync; see `ASSIGNMENTS.md`).
 - **Grades:** per **(student, assignment)**, scale **0–1** (step 0.1). Authored grades
   seeded in `web/grades.json`; in-app edits live in browser localStorage, layered on top.
 - **Multi-assignment emails:** an attachment can be *copied to another assignment* (in

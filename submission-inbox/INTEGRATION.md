@@ -45,6 +45,7 @@ Only these count (the tool's `GRADED`), and they need matching rows in
 2. `Assignment 2 · SWOT Analysis`
 3. `Assignment 3 · Launch Pitch`
 4. `Pivot Tables`
+5. `Data Cleaning`
 
 `Business Idea`, `Classwork · Elevator Pitch`, `Email Challenge`, and `Uncredited`
 are **not** graded and should not become `grade_entries`.

@@ -143,7 +143,31 @@
   td.yes { color:var(--good); cursor:pointer; font-weight:700; } td.yes:hover { background:var(--yeshover); }
   td.no { color:var(--nodim); } td.done { font-weight:600; }
   .matrixwrap { max-height:62vh; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+
+  /* collapsible panels */
+  .app.navhidden { grid-template-columns: 1fr; }
+  .app.navhidden #nav { display:none; }
+  #navreopen { position:fixed; top:8px; left:8px; z-index:30; display:none; }
+  .app.navhidden #navreopen { display:inline-block; }
+  .iconbtn { background:var(--panel2); border:1px solid var(--line); border-radius:6px;
+    cursor:pointer; padding:3px 8px; line-height:1; font-size:13px; }
+  .iconbtn:hover { border-color:var(--accent); }
+  .viewer.noteshidden .vbody { grid-template-columns: 1fr; }
+  .viewer.noteshidden .notes { display:none; }
+
+  /* filter row */
+  .filterrow { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12px; color:var(--muted); cursor:pointer; }
+
+  /* spreadsheet viewer */
+  .sheetwrap { width:100%; height:100%; overflow:auto; background:var(--docbg); color:#111; }
+  .sheettabs { display:flex; gap:4px; flex-wrap:wrap; padding:6px 8px; background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; }
+  .sheettab { background:var(--chip); border:1px solid var(--line); border-radius:6px; padding:2px 8px; cursor:pointer; font-size:12px; color:var(--txt); }
+  .sheettab.active { border-color:var(--accent); background:var(--sel); }
+  .sheetwrap table { border-collapse:collapse; font-size:13px; }
+  .sheetwrap td, .sheetwrap th { border:1px solid #ccc; padding:3px 7px; white-space:nowrap; }
+  .sheetwrap tr:first-child td { background:#f1f3f5; font-weight:600; }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
   // apply saved theme before paint to avoid a flash
   try { var _t=localStorage.getItem("subrev_theme"); if(_t) document.documentElement.dataset.theme=_t; } catch(e){}
@@ -156,6 +180,7 @@
       <div class="h1row">
         <h1>📬 Submission Review</h1>
         <button class="btn themebtn" id="themebtn" title="Toggle light / dark">🌙</button>
+        <button class="iconbtn" id="navtoggle" title="Collapse panel">«</button>
       </div>
       <div class="meta" id="metaline"></div>
       <div class="refetchrow">
@@ -167,6 +192,7 @@
         <div class="tab" data-mode="assign">📁 Assignment</div>
         <div class="tab" data-mode="student">👤 Student</div>
       </div>
+      <label class="filterrow"><input type="checkbox" id="ungradedonly"> Show ungraded only</label>
       <div class="exportbar">
         <button class="btn" id="exportbtn">⤓ Export (one JSON)</button>
       </div>
@@ -186,6 +212,7 @@
     <div id="navlist"></div>
   </aside>
 
+  <button class="btn" id="navreopen" title="Show panel">» Menu</button>
   <main id="main">
     <section id="review">
       <div class="col" id="list"></div>
@@ -194,6 +221,7 @@
           <div class="titlerow">
             <div class="title" id="vtitle">Select a submission</div>
             <a class="btn opentab" id="opentab" target="_blank" rel="noopener" hidden>⤢ Open in new tab</a>
+            <button class="iconbtn" id="notestoggle" title="Collapse notes panel">»</button>
           </div>
           <div class="filetabs" id="filetabs"></div>
           <div class="itemassign" id="itemassign"></div>
@@ -226,11 +254,12 @@ const ASSIGNMENTS = [
   "Classwork · Elevator Pitch",
   "Email Challenge",
   "Pivot Tables",
+  "Data Cleaning",
   "Uncredited",
 ];
 const UNCREDITED = "Uncredited";
 // Only these count toward grading/averages/completion.
-const GRADED = ["Assignment 1 · Prompting","Assignment 2 · SWOT Analysis","Assignment 3 · Launch Pitch","Pivot Tables"];
+const GRADED = ["Assignment 1 · Prompting","Assignment 2 · SWOT Analysis","Assignment 3 · Launch Pitch","Pivot Tables","Data Cleaning"];
 const isGraded = a => GRADED.includes(a);
 const SHORT = {
   "Business Idea":"Business Idea (ungraded)",
@@ -238,21 +267,24 @@ const SHORT = {
   "Assignment 2 · SWOT Analysis":"A2 · SWOT Analysis",
   "Assignment 3 · Launch Pitch":"A3 · Launch Pitch",
   "Classwork · Elevator Pitch":"Classwork (ungraded)",
-  "Email Challenge":"Email Challenge (ungraded)",
-  "Pivot Tables":"Pivot Tables",
+  "Email Challenge":"A4 · Email Challenge (ungraded)",
+  "Pivot Tables":"A5 · Pivot Tables",
+  "Data Cleaning":"A6 · Data Cleaning",
   "Uncredited":"✕ Uncredited",
 };
 const COLH = {
   "Assignment 1 · Prompting":"A1 Prompting",
   "Assignment 2 · SWOT Analysis":"A2 SWOT",
   "Assignment 3 · Launch Pitch":"A3 Pitch",
-  "Pivot Tables":"Pivot",
+  "Pivot Tables":"A5 Pivot",
+  "Data Cleaning":"A6 Clean",
 };
 const LS_NOTES="subrev_notes_v2", LS_OVR="subrev_overrides_v2", LS_GRADES="subrev_grades_v4";
 const GRADE_OPTS=[0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1];
 const GRADE_MAX=1;
 let DATA=null, SUBS=[], CUR=null, CURITEM=0;
 let MODE="dashboard", SELASSIGN="__ALL__", SELSTUDENT=null;
+let ungradedOnly=false;
 const notes = JSON.parse(localStorage.getItem(LS_NOTES)||"{}");
 const overrides = JSON.parse(localStorage.getItem(LS_OVR)||"{}");
 // Per-file "copy to another assignment": one email's attachment can also count
@@ -298,12 +330,15 @@ function copiesOf(s){
 }
 function subAssignments(s){ return new Set([assignOf(s), ...copiesOf(s)]); }
 function coversStudent(n){ const set=new Set(); subsOfStudent(n).forEach(s=>subAssignments(s).forEach(a=>set.add(a))); return set; }
+// Does this submission still need a grade on any graded assignment it covers?
+const needsGrade = s => GRADED.some(a=>subAssignments(s).has(a) && gradeFor(s.student,a)==null);
 function doneSet(n){ return new Set([...coversStudent(n)].filter(isGraded)); }
 function latestSub(n,a){ return subsOfStudent(n).find(s=>subAssignments(s).has(a)) || null; }
+const SHEET_EXT = new Set(["xlsx","xls","xlsm","ods","csv"]);
 function itemsOf(s){
   const items=[];
-  s.files.forEach(f=>items.push({label:f.filename, src:f.view||null, dl:f.path, kind:"file", provider:""}));
-  s.links.forEach(l=>items.push({label:"↗ "+l.kind, src:l.embed||null, dl:l.url, kind:"link", provider:l.kind}));
+  s.files.forEach(f=>items.push({label:f.filename, src:f.view||null, dl:f.path, kind:"file", provider:"", ext:(f.ext||"").toLowerCase()}));
+  s.links.forEach(l=>items.push({label:"↗ "+l.kind, src:l.embed||null, dl:l.url, kind:"link", provider:l.kind, ext:""}));
   return items;
 }
 
@@ -399,37 +434,51 @@ function subCard(s, withStudent=true){
 
 function renderList(){
   const list=document.getElementById("list");
+  const filt = ungradedOnly ? ` <span style="color:var(--amber)">· ungraded only</span>` : "";
   if(MODE==="student"){
     if(!SELSTUDENT){ list.innerHTML=`<div class="sectionhead">Pick a student on the left</div>`; return; }
     const savg=avg(studentGradeList(SELSTUDENT));
-    let html=`<div class="sectionhead">${esc(SELSTUDENT)} — ${doneSet(SELSTUDENT).size}/${GRADED.length} chapters${savg!=null?` · avg ★ ${savg.toFixed(2)}`:``}</div>`;
+    let html=`<div class="sectionhead">${esc(SELSTUDENT)} — ${doneSet(SELSTUDENT).size}/${GRADED.length} graded${savg!=null?` · avg ★ ${savg.toFixed(2)}`:``}${filt}</div>`;
+    let shown=0;
     GRADED.forEach(a=>{
+      if(ungradedOnly && gradeFor(SELSTUDENT,a)!=null) return;   // hide already-graded
       const subs=subsOfStudent(SELSTUDENT).filter(s=>subAssignments(s).has(a));
       if(subs.length){
-        html+=`<div class="sectionhead ok">✓ ${esc(SHORT[a])}</div>`+subs.map(s=>subCard(s,false)).join("");
-      } else {
+        shown++;
+        html+=`<div class="sectionhead ok">${ungradedOnly?"":"✓ "}${esc(SHORT[a])}${ungradedOnly?" — to grade":""}</div>`+subs.map(s=>subCard(s,false)).join("");
+      } else if(!ungradedOnly){
         html+=`<div class="sectionhead no">✗ ${esc(SHORT[a])}</div><div class="emptyrow">Not submitted</div>`;
       }
     });
-    const extra=subsOfStudent(SELSTUDENT).filter(s=>![...subAssignments(s)].some(isGraded));
-    if(extra.length) html+=`<div class="sectionhead">Ungraded (Business Idea / Classwork / other)</div>`
-      +extra.map(s=>subCard(s,false)).join("");
+    if(!ungradedOnly){
+      const extra=subsOfStudent(SELSTUDENT).filter(s=>![...subAssignments(s)].some(isGraded));
+      if(extra.length) html+=`<div class="sectionhead">Ungraded (Business Idea / Classwork / other)</div>`
+        +extra.map(s=>subCard(s,false)).join("");
+    } else if(!shown){ html+=`<div class="emptyrow" style="color:var(--good)">Nothing left to grade 🎉</div>`; }
     list.innerHTML=html;
     return;
   }
   // assignment mode
   let subs=SUBS.filter(s=>SELASSIGN==="__ALL__"||subAssignments(s).has(SELASSIGN)).sort((a,b)=>b.ts-a.ts);
+  if(ungradedOnly){
+    if(isGraded(SELASSIGN)) subs=subs.filter(s=>gradeFor(s.student,SELASSIGN)==null);
+    else if(SELASSIGN==="__ALL__") subs=subs.filter(needsGrade);
+    // ungraded buckets: nothing to grade — filter doesn't apply
+  }
   const submitted=new Set(subs.map(s=>s.student));                 // unique students
   const rosterIn=DATA.roster.filter(r=>submitted.has(r)).length;
   const dup = subs.length>submitted.size ? ` · ${subs.length} submissions` : "";
   const tag = isGraded(SELASSIGN) || SELASSIGN==="__ALL__" ? "" : " · ungraded";
-  let html=`<div class="sectionhead">${rosterIn}/${DATA.roster.length} students submitted${dup}${tag}</div>`
-    +subs.map(s=>subCard(s,true)).join("");
-  if(isGraded(SELASSIGN) || SELASSIGN==="__ALL__"){
+  const head = ungradedOnly
+    ? `${subs.length} to grade${filt}`
+    : `${rosterIn}/${DATA.roster.length} students submitted${dup}${tag}`;
+  let html=`<div class="sectionhead">${head}</div>`+subs.map(s=>subCard(s,true)).join("");
+  if(!ungradedOnly && (isGraded(SELASSIGN) || SELASSIGN==="__ALL__")){
     const missing=DATA.roster.filter(r=>!submitted.has(r));
     if(missing.length) html+=`<div class="sectionhead">Not submitted (${missing.length})</div>
       <div class="missing">${missing.map(m=>`<span>${esc(m)}</span>`).join("")}</div>`;
   }
+  if(ungradedOnly && !subs.length) html+=`<div class="emptyrow" style="color:var(--good)">Nothing left to grade 🎉</div>`;
   list.innerHTML=html;
 }
 
@@ -523,13 +572,38 @@ function showItem(i){
   ot.hidden=false; ot.href=encodeURI(it.dl);
   ot.textContent = it.kind==="link" ? `⤢ Open in ${it.provider}` : "⤢ Open in new tab";
   const host=document.getElementById("viewerhost");
-  if(it.src){
+  if(SHEET_EXT.has(it.ext)){
+    renderSheet(it, host);
+  } else if(it.src){
     host.innerHTML=`<iframe src="${encodeURI(it.src)}#view=FitH" title="${esc(it.label)}" allow="fullscreen"></iframe>
       ${it.kind==="link"?'<div class="opennew" style="color:var(--muted)">Preview blank? Use “Open in '+esc(it.provider)+'” above.</div>':''}`;
   } else {
     host.innerHTML=`<div class="emptyview"><div><p><b>${esc(it.label)}</b></p>
       <p>Can't preview this ${it.kind==="link"?"link":"format"} inline — use the button above.</p></div></div>`;
   }
+}
+// Render a spreadsheet (xlsx/xls/csv/ods) as an HTML table, no PDF conversion.
+let _sheetWB=null;
+async function renderSheet(it, host){
+  host.innerHTML=`<div class="emptyview">Loading spreadsheet…</div>`;
+  const myItem=CURITEM;
+  try{
+    const buf=await (await fetch(encodeURI(it.src))).arrayBuffer();
+    if(CURITEM!==myItem) return;            // user switched files meanwhile
+    _sheetWB=XLSX.read(buf,{type:"array"});
+    showSheet(0, host);
+  }catch(e){
+    host.innerHTML=`<div class="emptyview"><div><p><b>${esc(it.label)}</b></p>
+      <p>Couldn't read the spreadsheet. <a href="${encodeURI(it.dl)}" target="_blank" rel="noopener" download>⤓ Download</a></p></div></div>`;
+  }
+}
+function showSheet(idx, host){
+  host=host||document.getElementById("viewerhost");
+  const names=_sheetWB.SheetNames;
+  const tabs=names.length>1 ? `<div class="sheettabs">${names.map((nm,i)=>
+    `<span class="sheettab ${i===idx?'active':''}" data-sheet="${i}">${esc(nm)}</span>`).join("")}</div>` : "";
+  const tableHtml=XLSX.utils.sheet_to_html(_sheetWB.Sheets[names[idx]], {editable:false});
+  host.innerHTML=`<div class="sheetwrap">${tabs}${tableHtml}</div>`;
 }
 // One grade row per graded assignment this email covers (default + copies).
 function renderGrade(){
@@ -641,6 +715,42 @@ document.getElementById("exportbtn").addEventListener("click",exportState);
 document.getElementById("importfile").addEventListener("change",importState);
 document.getElementById("refetchbtn").addEventListener("click",refetch);
 document.getElementById("syncbtn").addEventListener("click",syncToLedger);
+
+// ---------------- ungraded-only filter ----------------
+document.getElementById("ungradedonly").addEventListener("change",e=>{
+  ungradedOnly=e.target.checked;
+  try{ localStorage.setItem("subrev_ungradedonly", ungradedOnly?"1":""); }catch(_){}
+  if(MODE!=="dashboard") renderList();
+});
+
+// ---------------- collapsible panels ----------------
+const LS_NAVHID="subrev_navhidden", LS_NOTEHID="subrev_noteshidden";
+function setNav(hidden){
+  document.querySelector(".app").classList.toggle("navhidden",hidden);
+  document.getElementById("navtoggle").textContent = hidden?"»":"«";
+  try{ localStorage.setItem(LS_NAVHID, hidden?"1":""); }catch(_){}
+}
+function setNotes(hidden){
+  document.querySelector(".viewer").classList.toggle("noteshidden",hidden);
+  document.getElementById("notestoggle").textContent = hidden?"«":"»";
+  try{ localStorage.setItem(LS_NOTEHID, hidden?"1":""); }catch(_){}
+}
+document.getElementById("navtoggle").addEventListener("click",()=>setNav(!document.querySelector(".app").classList.contains("navhidden")));
+document.getElementById("navreopen").addEventListener("click",()=>setNav(false));
+document.getElementById("notestoggle").addEventListener("click",()=>setNotes(!document.querySelector(".viewer").classList.contains("noteshidden")));
+
+// ---------------- spreadsheet sheet tabs ----------------
+document.getElementById("viewerhost").addEventListener("click",e=>{
+  const t=e.target.closest("[data-sheet]"); if(t&&_sheetWB) showSheet(+t.dataset.sheet);
+});
+
+// restore persisted UI state (filter + collapsed panels)
+try{
+  ungradedOnly = localStorage.getItem("subrev_ungradedonly")==="1";
+  document.getElementById("ungradedonly").checked = ungradedOnly;
+  setNav(localStorage.getItem(LS_NAVHID)==="1");
+  setNotes(localStorage.getItem(LS_NOTEHID)==="1");
+}catch(_){}
 
 // ---------------- theme ----------------
 const LS_THEME="subrev_theme";

@@ -13,9 +13,11 @@ DATA = os.path.join(WEB, "data.json")
 # Rendered directly by the browser in an <iframe> / media tag.
 RENDERABLE = {"pdf", "txt", "md", "png", "jpg", "jpeg", "gif", "webp", "svg",
               "html", "htm", "mp4", "webm", "mov"}
+# Spreadsheets: kept as-is and rendered as a table in the browser (SheetJS),
+# NOT converted to PDF.
+SPREADSHEET = {"xlsx", "xls", "xlsm", "ods", "csv"}
 # Handed to LibreOffice for PDF conversion.
-CONVERTIBLE = {"docx", "doc", "odt", "rtf", "pptx", "ppt", "odp", "xlsx",
-               "xls", "ods", "pages", "key"}
+CONVERTIBLE = {"docx", "doc", "odt", "rtf", "pptx", "ppt", "odp", "pages", "key"}
 
 SOFFICE = "soffice"
 
@@ -41,8 +43,8 @@ def main():
     for sub in data["submissions"]:
         for f in sub["files"]:
             ext = (f.get("ext") or "").lower()
-            if ext in RENDERABLE:
-                f["view"] = f["path"]
+            if ext in RENDERABLE or ext in SPREADSHEET:
+                f["view"] = f["path"]      # spreadsheets render client-side
                 continue
             if ext in CONVERTIBLE:
                 src_abs = os.path.join(WEB, f["path"])
