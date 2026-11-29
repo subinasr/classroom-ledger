@@ -26,8 +26,19 @@ Two parts live in this repo:
   `convert.py` (docx/pages → PDF; **spreadsheets are NOT converted** — rendered in the
   browser as a table via SheetJS) → `server.py` serves the app (localhost only) and
   exposes `POST /api/refetch` and `POST /api/sync`.
-- **UI:** left (nav) and right (notes) panels collapse (persisted); a "Show ungraded
-  only" filter hides already-graded work; xlsx/xls/csv/ods preview inline as a table.
+- **UI:** top bar has three tabs — **Dashboard**, **Grading**, **Settings** (`VIEW` state).
+  - **Dashboard** has sub-views (`DASHVIEW`): *Overview* (tiles + per-assignment cards +
+    completion matrix), *Not submitted* (full-text list of who's missing each assignment),
+    *Feedback summaries* (heuristic per-assignment notes — see below).
+  - **Grading** is the review UI: left nav lists *By Assignment* / *By Student* (`MODE`),
+    centre document viewer, right notes/grade panel. Left and right panels collapse
+    (persisted); a "Show ungraded only" filter hides already-graded work; xlsx/xls/csv/ods
+    preview inline as a table.
+  - **Settings** holds Export (one JSON), Import, and Send grades to Ledger.
+- **Feedback summaries (heuristic, no LLM):** Dashboard → Feedback builds a short per-graded-
+  assignment summary from the grades + notes you entered — average/band, score spread, and
+  the words that recur across that assignment's notes (`genFeedback`/`topThemes`). Cached in
+  localStorage (`subrev_feedback_v1`); **♻ Regenerate** (per card or all) recomputes it.
 - **Assignments (A1–A6):** graded → **A1** `Assignment 1 · Prompting`, **A2**
   `Assignment 2 · SWOT Analysis`, **A3** `Assignment 3 · Launch Pitch`, **A5** `Pivot Tables`,
   **A6** `Data Cleaning` (Himali Coffee dataset, from Oct 28). Ungraded → `Business Idea`
