@@ -51,8 +51,10 @@ A1 = "Assignment 1 · Prompting"            # random question, prompt, re-verify
 A2 = "Assignment 2 · SWOT Analysis"
 A3 = "Assignment 3 · Launch Pitch"
 CLASS = "Classwork · Elevator Pitch"        # NOT graded
+EMAIL = "Email Challenge"                   # must be submitted, NOT graded
+PIVOT = "Pivot Tables"                      # must be submitted, NOT graded (for now)
 A_UNCREDITED = "Uncredited"
-ASSIGNMENTS = [BIZ, A1, A2, A3, CLASS, A_UNCREDITED]
+ASSIGNMENTS = [BIZ, A1, A2, A3, CLASS, EMAIL, PIVOT, A_UNCREDITED]
 GRADED = [A1, A2, A3]
 
 
@@ -62,9 +64,14 @@ def classify(subject, body, date_iso=""):
     # Ungraded classwork (check "elevator" before generic "pitch").
     if "elevator" in t:
         return CLASS
+    # Email Challenge (ungraded, but tracked).
+    if any(k in t for k in ["email challenge", "email challange"]):
+        return EMAIL
+    # Pivot Tables (ungraded, but tracked).
+    if "pivot" in t:
+        return PIVOT
     # Non-assignment extras.
-    if any(k in t for k in ["hrpd", "personal development", "pdp",
-                            "email challenge", "email challange"]):
+    if any(k in t for k in ["hrpd", "personal development", "pdp"]):
         return A_UNCREDITED
     # Assignment 3 — Launch Pitch.
     if any(k in t for k in ["launch pitch", "business pitch", "startup", "start up",
@@ -291,7 +298,11 @@ def main():
                 sys.exit(f"ERROR: IMAP connect/login failed after 3 tries: {e}")
             print(f"  login failed ({e}); retrying in {attempt * 3}s ...")
             time.sleep(attempt * 3)
-    typ, data = M.select(mailbox, readonly=True)
+    # imaplib doesn't quote mailbox names; "[Gmail]/All Mail" has a space.
+    try:
+        typ, data = M.select('"%s"' % mailbox.strip('"'), readonly=True)
+    except imaplib.IMAP4.error:
+        typ = "NO"
     if typ != "OK":
         mailbox = "INBOX"
         M.select(mailbox, readonly=True)
