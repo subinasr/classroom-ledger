@@ -52,10 +52,10 @@ A2 = "Assignment 2 · SWOT Analysis"
 A3 = "Assignment 3 · Launch Pitch"
 CLASS = "Classwork · Elevator Pitch"        # NOT graded
 EMAIL = "Email Challenge"                   # must be submitted, NOT graded
-PIVOT = "Pivot Tables"                      # must be submitted, NOT graded (for now)
+PIVOT = "Pivot Tables"                      # graded
 A_UNCREDITED = "Uncredited"
 ASSIGNMENTS = [BIZ, A1, A2, A3, CLASS, EMAIL, PIVOT, A_UNCREDITED]
-GRADED = [A1, A2, A3]
+GRADED = [A1, A2, A3, PIVOT]
 
 
 def classify(subject, body, date_iso=""):

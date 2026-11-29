@@ -97,12 +97,19 @@
   .emptyview { background:var(--panel); color:var(--muted); display:flex; align-items:center;
     justify-content:center; text-align:center; padding:24px; }
   .notes { border-left:1px solid var(--line); background:var(--panel); display:flex; flex-direction:column; min-height:0; }
-  .gradebar { display:flex; align-items:center; gap:8px; padding:10px 12px 4px; }
-  .gradebar .glabel { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
+  .grades { padding:4px 0 2px; }
+  .gradebar { display:flex; align-items:center; gap:8px; padding:6px 12px; }
+  .gradebar .glabel { font-size:11px; color:var(--muted); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .gradebar select { background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:4px 8px; }
-  .gradebar select:disabled { opacity:.5; }
-  .gradebar .gradeval { font-weight:700; color:var(--good); font-size:15px; }
+  .gradebar .gradeval { font-weight:700; color:var(--good); font-size:15px; min-width:24px; }
+  .gradebar .gmax { color:var(--muted); font-size:11px; }
   .chip.grade { color:var(--amber); border-color:var(--amber-bd); }
+  /* per-file assignment / copy-to bar */
+  .itemassign { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:6px; font-size:12px; }
+  .itemassign .iatag { color:var(--muted); }
+  .itemassign .iacopy { background:var(--chip); border:1px solid var(--amber-bd); color:var(--amber); border-radius:11px; padding:1px 4px 1px 8px; }
+  .itemassign .iacopy button { background:none; border:0; color:var(--amber); cursor:pointer; padding:0 2px; }
+  .itemassign select { background:var(--panel2); border:1px dashed var(--accent); border-radius:6px; padding:2px 6px; color:var(--accent); cursor:pointer; }
   .notes label { padding:9px 12px 4px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); }
   .notes textarea { flex:1; background:var(--panel2); border:0; color:var(--txt); padding:12px; resize:none; outline:none; font:13px/1.5 inherit; }
   .notes .saved { font-size:11px; color:var(--good); padding:4px 12px; min-height:14px; }
@@ -189,21 +196,17 @@
             <a class="btn opentab" id="opentab" target="_blank" rel="noopener" hidden>⤢ Open in new tab</a>
           </div>
           <div class="filetabs" id="filetabs"></div>
+          <div class="itemassign" id="itemassign"></div>
         </div>
         <div class="vbody">
           <div id="viewerhost"><div class="emptyview">Pick a submission, then a file/link to read it here.</div></div>
           <div class="notes">
-            <div class="gradebar">
-              <span class="glabel">Grade</span>
-              <select id="grade" disabled></select>
-              <span class="gradeval" id="gradeval"></span>
-              <span style="color:var(--muted);font-size:11px">/ 1</span>
-            </div>
+            <div class="grades" id="grades"></div>
             <label>Notes for this submission</label>
             <textarea id="notes" placeholder="Feedback, follow-ups…" disabled></textarea>
             <div class="saved" id="savedmsg"></div>
             <div class="reassign">
-              <div class="hdr">Assignment — click to move</div>
+              <div class="hdr">Email's default assignment — click to move</div>
               <div class="rbtns" id="rbtns"></div>
             </div>
           </div>
@@ -226,8 +229,8 @@ const ASSIGNMENTS = [
   "Uncredited",
 ];
 const UNCREDITED = "Uncredited";
-// Only these three count toward grading/averages/completion.
-const GRADED = ["Assignment 1 · Prompting","Assignment 2 · SWOT Analysis","Assignment 3 · Launch Pitch"];
+// Only these count toward grading/averages/completion.
+const GRADED = ["Assignment 1 · Prompting","Assignment 2 · SWOT Analysis","Assignment 3 · Launch Pitch","Pivot Tables"];
 const isGraded = a => GRADED.includes(a);
 const SHORT = {
   "Business Idea":"Business Idea (ungraded)",
@@ -236,21 +239,26 @@ const SHORT = {
   "Assignment 3 · Launch Pitch":"A3 · Launch Pitch",
   "Classwork · Elevator Pitch":"Classwork (ungraded)",
   "Email Challenge":"Email Challenge (ungraded)",
-  "Pivot Tables":"Pivot Tables (ungraded)",
+  "Pivot Tables":"Pivot Tables",
   "Uncredited":"✕ Uncredited",
 };
 const COLH = {
   "Assignment 1 · Prompting":"A1 Prompting",
   "Assignment 2 · SWOT Analysis":"A2 SWOT",
   "Assignment 3 · Launch Pitch":"A3 Pitch",
+  "Pivot Tables":"Pivot",
 };
 const LS_NOTES="subrev_notes_v2", LS_OVR="subrev_overrides_v2", LS_GRADES="subrev_grades_v4";
 const GRADE_OPTS=[0,0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1];
 const GRADE_MAX=1;
-let DATA=null, SUBS=[], CUR=null;
+let DATA=null, SUBS=[], CUR=null, CURITEM=0;
 let MODE="dashboard", SELASSIGN="__ALL__", SELSTUDENT=null;
 const notes = JSON.parse(localStorage.getItem(LS_NOTES)||"{}");
 const overrides = JSON.parse(localStorage.getItem(LS_OVR)||"{}");
+// Per-file "copy to another assignment": one email's attachment can also count
+// toward extra assignments. Keyed "<submissionId>#<itemIndex>" -> [assignment,…].
+const LS_FCOPY="subrev_filecopy_v1";
+const fileCopies = JSON.parse(localStorage.getItem(LS_FCOPY)||"{}");
 // Grades are keyed per (student, assignment) — NOT per submission — so
 // resubmissions share one grade and it follows a reassignment.
 // seedGrades come from web/grades.json (bulk imports from the gradebook);
@@ -266,7 +274,6 @@ function gradeFor(student,a){
   return null;
 }
 const mergedGrades = () => ({...seedGrades, ...localGrades});
-const gradeSub = s => gradeFor(s.student, assignOf(s));   // grade of a submission's assignment
 const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null;
 const studentGradeList   = n => GRADED.map(a=>gradeFor(n,a)).filter(v=>v!=null);
 const assignmentGradeList = a => allStudents().map(n=>gradeFor(n,a)).filter(v=>v!=null);
@@ -282,8 +289,17 @@ function allStudents(){
   return [...DATA.roster, ...extra];
 }
 function subsOfStudent(n){ return SUBS.filter(s=>s.student===n).sort((a,b)=>b.ts-a.ts); }
-function doneSet(n){ return new Set(subsOfStudent(n).map(assignOf).filter(isGraded)); }
-function latestSub(n,a){ return subsOfStudent(n).find(s=>assignOf(s)===a) || null; }
+// Assignments a submission covers = its default + any assignments its files were
+// copied into. This is what makes one email count for several assignments.
+function copiesOf(s){
+  const set=new Set();
+  itemsOf(s).forEach((_,i)=>{ (fileCopies[s.id+"#"+i]||[]).forEach(a=>set.add(a)); });
+  return set;
+}
+function subAssignments(s){ return new Set([assignOf(s), ...copiesOf(s)]); }
+function coversStudent(n){ const set=new Set(); subsOfStudent(n).forEach(s=>subAssignments(s).forEach(a=>set.add(a))); return set; }
+function doneSet(n){ return new Set([...coversStudent(n)].filter(isGraded)); }
+function latestSub(n,a){ return subsOfStudent(n).find(s=>subAssignments(s).has(a)) || null; }
 function itemsOf(s){
   const items=[];
   s.files.forEach(f=>items.push({label:f.filename, src:f.view||null, dl:f.path, kind:"file", provider:""}));
@@ -342,7 +358,7 @@ function renderNav(){
   }
   // assignment list (used by assign + dashboard modes)
   const counts={}; ASSIGNMENTS.forEach(a=>counts[a]=new Set());
-  SUBS.forEach(s=>counts[assignOf(s)].add(s.student));
+  SUBS.forEach(s=>subAssignments(s).forEach(a=>counts[a].add(s.student)));
   const roster=DATA.roster.length, all=new Set(SUBS.map(s=>s.student)).size;
   let html=`<div class="navitem${SELASSIGN==='__ALL__'&&MODE==='assign'?' active':''}" data-assign="__ALL__">
     <span>All assignments</span><span class="count"><b>${all}</b>/${roster}</span></div>`;
@@ -370,7 +386,9 @@ function subCard(s, withStudent=true){
   const badges=[];
   if(s.files.length) badges.push(`<span class="chip badge">${s.files.length} file${s.files.length>1?"s":""}</span>`);
   s.links.forEach(l=>badges.push(`<span class="chip link">↗ ${esc(l.kind)}</span>`));
-  if(gradeSub(s)!=null) badges.push(`<span class="chip grade">★ ${fmtG(gradeSub(s))}</span>`);
+  const gradedCov=GRADED.filter(a=>subAssignments(s).has(a));
+  gradedCov.forEach(a=>{ const g=gradeFor(s.student,a); if(g!=null)
+    badges.push(`<span class="chip grade" title="${esc(SHORT[a])}">★ ${gradedCov.length>1?esc(COLH[a])+" ":""}${fmtG(g)}</span>`); });
   if(notes[s.id]) badges.push(`<span class="chip note">✎ note</span>`);
   return `<div class="sub${active}" data-sub="${esc(s.id)}">
     <div class="who">${esc(withStudent?s.student:s.subject)}</div>
@@ -386,21 +404,21 @@ function renderList(){
     const savg=avg(studentGradeList(SELSTUDENT));
     let html=`<div class="sectionhead">${esc(SELSTUDENT)} — ${doneSet(SELSTUDENT).size}/${GRADED.length} chapters${savg!=null?` · avg ★ ${savg.toFixed(2)}`:``}</div>`;
     GRADED.forEach(a=>{
-      const subs=subsOfStudent(SELSTUDENT).filter(s=>assignOf(s)===a);
+      const subs=subsOfStudent(SELSTUDENT).filter(s=>subAssignments(s).has(a));
       if(subs.length){
         html+=`<div class="sectionhead ok">✓ ${esc(SHORT[a])}</div>`+subs.map(s=>subCard(s,false)).join("");
       } else {
         html+=`<div class="sectionhead no">✗ ${esc(SHORT[a])}</div><div class="emptyrow">Not submitted</div>`;
       }
     });
-    const extra=subsOfStudent(SELSTUDENT).filter(s=>!isGraded(assignOf(s)));
+    const extra=subsOfStudent(SELSTUDENT).filter(s=>![...subAssignments(s)].some(isGraded));
     if(extra.length) html+=`<div class="sectionhead">Ungraded (Business Idea / Classwork / other)</div>`
       +extra.map(s=>subCard(s,false)).join("");
     list.innerHTML=html;
     return;
   }
   // assignment mode
-  let subs=SUBS.filter(s=>SELASSIGN==="__ALL__"||assignOf(s)===SELASSIGN).sort((a,b)=>b.ts-a.ts);
+  let subs=SUBS.filter(s=>SELASSIGN==="__ALL__"||subAssignments(s).has(SELASSIGN)).sort((a,b)=>b.ts-a.ts);
   const submitted=new Set(subs.map(s=>s.student));                 // unique students
   const rosterIn=DATA.roster.filter(r=>submitted.has(r)).length;
   const dup = subs.length>submitted.size ? ` · ${subs.length} submissions` : "";
@@ -420,7 +438,7 @@ function renderDashboard(){
   const roster=DATA.roster.length;
   const submittedAny=new Set(SUBS.map(s=>s.student));
   const counts={}; ASSIGNMENTS.forEach(a=>counts[a]=new Set());
-  SUBS.forEach(s=>counts[assignOf(s)].add(s.student));
+  SUBS.forEach(s=>subAssignments(s).forEach(a=>counts[a].add(s.student)));
   const fullyDone = DATA.roster.filter(r=>doneSet(r).size===GRADED.length).length;
 
   let html=`<div class="tiles">
@@ -450,7 +468,7 @@ function renderDashboard(){
   GRADED.forEach(a=>html+=`<th>${esc(COLH[a])}</th>`);
   html+=`<th>Done</th><th>Avg ★</th><th>Extra</th></tr></thead><tbody>`;
   allStudents().forEach(n=>{
-    const done=doneSet(n); const extra=subsOfStudent(n).filter(s=>!isGraded(assignOf(s))).length;
+    const done=doneSet(n); const extra=subsOfStudent(n).filter(s=>![...subAssignments(s)].some(isGraded)).length;
     html+=`<tr><td class="s">${esc(n)}</td>`;
     GRADED.forEach(a=>{
       const g=gradeFor(n,a), s=latestSub(n,a), sub=done.has(a);
@@ -492,11 +510,14 @@ function openSub(id){
   if(first<0) first = items.findIndex(it=>it.src);                       // then anything renderable
   if(first>=0) showItem(first); else if(items.length) showItem(0);
   else { document.getElementById("opentab").hidden=true;
+    document.getElementById("itemassign").innerHTML="";
     document.getElementById("viewerhost").innerHTML=`<div class="emptyview">This submission has no file or link.</div>`; }
 }
 function showItem(i){
+  CURITEM=i;
   const it=itemsOf(CUR)[i];
   document.querySelectorAll("#filetabs .filetab").forEach((el,idx)=>el.classList.toggle("active",idx===i));
+  renderItemAssign();
   // toolbar "open in new tab" button — always points at the current item
   const ot=document.getElementById("opentab");
   ot.hidden=false; ot.href=encodeURI(it.dl);
@@ -510,30 +531,51 @@ function showItem(i){
       <p>Can't preview this ${it.kind==="link"?"link":"format"} inline — use the button above.</p></div></div>`;
   }
 }
+// One grade row per graded assignment this email covers (default + copies).
 function renderGrade(){
-  const sel=document.getElementById("grade"), a=assignOf(CUR);
-  const lbl=document.querySelector(".gradebar .glabel");
-  if(!isGraded(a)){                 // ungraded bucket — no grade control
-    sel.disabled=true; sel.innerHTML=`<option>—</option>`;
-    lbl.textContent="Not graded";
-    document.getElementById("gradeval").textContent="";
-    return;
-  }
-  const cur=gradeSub(CUR);
-  sel.disabled=false;
-  sel.innerHTML=`<option value="">—</option>`+
-    GRADE_OPTS.map(v=>`<option value="${v}"${cur===v?" selected":""}>${fmtG(v)}</option>`).join("");
-  lbl.textContent="Grade · "+SHORT[a];
-  document.getElementById("gradeval").textContent = cur==null?"":fmtG(cur);
+  const host=document.getElementById("grades");
+  const ordered=GRADED.filter(a=>subAssignments(CUR).has(a));
+  if(!ordered.length){ host.innerHTML=`<div class="gradebar"><span class="glabel">Not graded</span></div>`; return; }
+  host.innerHTML=ordered.map(a=>{
+    const cur=gradeFor(CUR.student,a);
+    return `<div class="gradebar"><span class="glabel">Grade · ${esc(SHORT[a])}</span>
+      <select data-grade-a="${esc(a)}"><option value="">—</option>${
+        GRADE_OPTS.map(v=>`<option value="${v}"${cur===v?" selected":""}>${fmtG(v)}</option>`).join("")}</select>
+      <span class="gradeval">${cur==null?"":fmtG(cur)}</span><span class="gmax">/ 1</span></div>`;
+  }).join("");
 }
-function setGrade(val){
+function setGrade(a,val){
   if(!CUR) return;
-  const k=gradeKey(CUR.student, assignOf(CUR));   // grade the ASSIGNMENT, not the submission
+  const k=gradeKey(CUR.student,a);
   if(val===""){ if(k in seedGrades) localGrades[k]=null; else delete localGrades[k]; }
   else localGrades[k]=parseFloat(val);
   localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
-  document.getElementById("gradeval").textContent = val===""?"":fmtG(parseFloat(val));
-  renderMain();      // refresh cards / matrix / averages
+  renderGrade(); renderMain();      // refresh value + cards/matrix/averages
+}
+// Per-file "copy to another assignment": shows this file's assignment + copies,
+// and a picker to add one. Widens the email's coverage.
+function renderItemAssign(){
+  const host=document.getElementById("itemassign");
+  if(!CUR || !itemsOf(CUR).length){ host.innerHTML=""; return; }
+  const def=assignOf(CUR), key=CUR.id+"#"+CURITEM, copies=fileCopies[key]||[];
+  const opts=ASSIGNMENTS.filter(a=>a!==def && !copies.includes(a));
+  host.innerHTML=
+    `<span class="iatag">This file: <b>${esc(SHORT[def])}</b></span>`+
+    copies.map(a=>`<span class="iacopy">${esc(SHORT[a])}<button data-uncopy="${esc(a)}" title="remove copy">✕</button></span>`).join("")+
+    `<select id="copysel" title="also count this file for another assignment">
+       <option value="">＋ Copy to…</option>${opts.map(a=>`<option value="${esc(a)}">${esc(SHORT[a])}</option>`).join("")}</select>`;
+}
+function copyItemTo(a){
+  const key=CUR.id+"#"+CURITEM, arr=fileCopies[key]||[];
+  if(!arr.includes(a)) arr.push(a);
+  fileCopies[key]=arr; localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies));
+  renderItemAssign(); renderGrade(); renderNav(); renderMain();
+}
+function uncopyItem(a){
+  const key=CUR.id+"#"+CURITEM, arr=(fileCopies[key]||[]).filter(x=>x!==a);
+  if(arr.length) fileCopies[key]=arr; else delete fileCopies[key];
+  localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies));
+  renderItemAssign(); renderGrade(); renderNav(); renderMain();
 }
 function renderReassign(){
   const cur=assignOf(CUR);
@@ -586,7 +628,15 @@ document.getElementById("filetabs").addEventListener("click",e=>{
 document.getElementById("rbtns").addEventListener("click",e=>{
   const el=e.target.closest("[data-move]"); if(el) moveTo(el.dataset.move);
 });
-document.getElementById("grade").addEventListener("change",e=>setGrade(e.target.value));
+document.getElementById("grades").addEventListener("change",e=>{
+  const sel=e.target.closest("[data-grade-a]"); if(sel) setGrade(sel.dataset.gradeA, sel.value);
+});
+document.getElementById("itemassign").addEventListener("change",e=>{
+  if(e.target.id==="copysel" && e.target.value){ copyItemTo(e.target.value); }
+});
+document.getElementById("itemassign").addEventListener("click",e=>{
+  const b=e.target.closest("[data-uncopy]"); if(b) uncopyItem(b.dataset.uncopy);
+});
 document.getElementById("exportbtn").addEventListener("click",exportState);
 document.getElementById("importfile").addEventListener("change",importState);
 document.getElementById("refetchbtn").addEventListener("click",refetch);
@@ -615,7 +665,8 @@ const tsToStr = ts => ts ? fmtDate(new Date(ts*1000).toISOString()) : "none yet"
 // email, by stable Message-ID hash), plus the source's freshness so an import
 // on a machine that hasn't fetched those emails can refuse and prompt a refetch.
 function exportState(){
-  const refIds = new Set([...Object.keys(notes), ...Object.keys(overrides)]);
+  const fcSids = Object.keys(fileCopies).map(k=>k.split("#")[0]);
+  const refIds = new Set([...Object.keys(notes), ...Object.keys(overrides), ...fcSids]);
   const refs = {};
   SUBS.forEach(s=>{ if(refIds.has(s.id)) refs[s.id]={student:s.student, date:s.date, assignment:assignOf(s)}; });
   const payload = {
@@ -624,7 +675,7 @@ function exportState(){
     account:DATA.account||null,
     sourceGeneratedAt:DATA.generatedAt||null,
     maxEmailTs:localMaxTs(),          // newest email the exporter has fetched
-    notes, overrides, grades:mergedGrades(), refs,
+    notes, overrides, grades:mergedGrades(), fileCopies, refs,
   };
   download("submission-inbox-export.json", JSON.stringify(payload,null,2), "application/json");
 }
@@ -633,28 +684,32 @@ function importState(ev){
   const r=new FileReader();
   r.onload=()=>{
     let o; try{ o=JSON.parse(r.result); }catch(err){ alert("Bad file: "+err); return; }
-    const inNotes=o.notes||{}, inOvr=o.overrides||{}, inGrades=o.grades||{};
-    // Freshness guard: every email referenced by a note or reassignment must
-    // exist here, and we must not be behind the exporter's mailbox.
+    const inNotes=o.notes||{}, inOvr=o.overrides||{}, inGrades=o.grades||{}, inFC=o.fileCopies||{};
+    // Freshness guard: every email referenced by a note, reassignment, or
+    // file-copy must exist here, and we must not be behind the exporter's mailbox.
     const localIds=new Set(SUBS.map(s=>s.id));
-    const refIds=new Set([...Object.keys(inNotes), ...Object.keys(inOvr)]);
+    const refIds=new Set([...Object.keys(inNotes), ...Object.keys(inOvr),
+      ...Object.keys(inFC).map(k=>k.split("#")[0])]);
     const missing=[...refIds].filter(id=>!localIds.has(id));
     const behind = (o.maxEmailTs && o.maxEmailTs>localMaxTs()) || missing.length>0;
     if(behind){
       alert("⚠ Your data is behind this export — import blocked.\n\n"+
         "Newest email in file: "+tsToStr(o.maxEmailTs)+"\n"+
         "Your newest email:    "+tsToStr(localMaxTs())+"\n"+
-        (missing.length? "\n"+missing.length+" noted/reassigned email(s) aren't on this machine yet.\n":"")+
+        (missing.length? "\n"+missing.length+" noted/reassigned/copied email(s) aren't on this machine yet.\n":"")+
         "\nClick 🔄 Refetch emails to pull the latest, then import again.");
       ev.target.value=""; return;
     }
-    Object.assign(notes,inNotes); Object.assign(overrides,inOvr); Object.assign(localGrades,inGrades);
+    Object.assign(notes,inNotes); Object.assign(overrides,inOvr);
+    Object.assign(localGrades,inGrades); Object.assign(fileCopies,inFC);
     localStorage.setItem(LS_NOTES,JSON.stringify(notes));
     localStorage.setItem(LS_OVR,JSON.stringify(overrides));
     localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
+    localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies));
     render(); if(CUR) openSub(CUR.id);
     alert("Imported: "+Object.keys(inNotes).length+" notes, "+
-      Object.keys(inOvr).length+" reassignments, "+Object.keys(inGrades).length+" grades.");
+      Object.keys(inOvr).length+" reassignments, "+Object.keys(inGrades).length+" grades, "+
+      Object.keys(inFC).length+" file-copies.");
     ev.target.value="";
   };
   r.readAsText(f);

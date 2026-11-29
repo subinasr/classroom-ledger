@@ -48,9 +48,13 @@ python3 convert.py    # convert docx/pages -> PDF for in-browser preview
   averages.
 - **By Assignment / By Student** — browse submissions, read the document in an iframe
   (Google Docs/Drive/Canva links open inline, or "Open in new tab").
-- **Grading** — per (student, assignment), 0–1 in 0.1 steps. Only the 3 graded
-  assignments count toward averages; Business Idea and Classwork are ungraded.
-- **Notes**, **reassign** a submission to another assignment, **light/dark theme**.
+- **Grading** — per (student, assignment), 0–1 in 0.1 steps. The graded assignments
+  (Prompting, SWOT, Launch Pitch, Pivot Tables) count toward averages; Business Idea,
+  Classwork and Email Challenge are ungraded.
+- **Multi-assignment emails** — if one email has files for several assignments, use
+  **Copy to…** under the open file to also count it for another assignment. The grade
+  panel then shows one grade per assignment the email covers.
+- **Notes**, **reassign** the email's default assignment, **light/dark theme**.
 - **Export (one JSON)** — a single merged file with grades, notes, and reassignments
   (plus a full ZIP of files via `python3 make_export.py`).
 

@@ -36,7 +36,7 @@ supabase.from('grade_entries')
 `grades.json` keys are `"<student name>␟<assignment label>"` (`␟` = U+241F), e.g.
 `"Aabiskar Paudel␟Assignment 1 · Prompting": 0.5`.
 
-## The three graded assignments
+## The graded assignments
 
 Only these count (the tool's `GRADED`), and they need matching rows in
 `assignments`:
@@ -44,9 +44,10 @@ Only these count (the tool's `GRADED`), and they need matching rows in
 1. `Assignment 1 · Prompting`
 2. `Assignment 2 · SWOT Analysis`
 3. `Assignment 3 · Launch Pitch`
+4. `Pivot Tables`
 
-`Business Idea`, `Classwork · Elevator Pitch`, and `Uncredited` are **not** graded
-and should not become `grade_entries`.
+`Business Idea`, `Classwork · Elevator Pitch`, `Email Challenge`, and `Uncredited`
+are **not** graded and should not become `grade_entries`.
 
 ## Decisions to settle before syncing
 

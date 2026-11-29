@@ -25,12 +25,19 @@ Two parts live in this repo:
 - **Pipeline:** `fetch.py` (IMAP, incremental; `--full` = clean re-download) →
   `convert.py` (docx/pages → PDF) → `server.py` serves the app (localhost only) and
   exposes `POST /api/refetch` and `POST /api/sync`.
-- **Assignments:** `Business Idea` (ungraded, preliminary), **`Assignment 1 · Prompting`**,
-  **`Assignment 2 · SWOT Analysis`**, **`Assignment 3 · Launch Pitch`** (the 3 graded),
-  `Classwork · Elevator Pitch` (ungraded), `Uncredited`. Classified by subject/date in
-  `fetch.py`; reassignable in the UI. Only the 3 graded ones count toward averages.
+- **Assignments:** graded → **`Assignment 1 · Prompting`**, **`Assignment 2 · SWOT Analysis`**,
+  **`Assignment 3 · Launch Pitch`**, **`Pivot Tables`**. Ungraded → `Business Idea`
+  (preliminary), `Classwork · Elevator Pitch`, `Email Challenge` (tracked), `Uncredited`.
+  Classified by subject/date in `fetch.py`; reassignable in the UI. Only the graded ones
+  count toward averages. The graded set lives in `fetch.py:GRADED` and `web/index.html:GRADED`
+  (keep them in sync).
 - **Grades:** per **(student, assignment)**, scale **0–1** (step 0.1). Authored grades
   seeded in `web/grades.json`; in-app edits live in browser localStorage, layered on top.
+- **Multi-assignment emails:** an attachment can be *copied to another assignment* (in
+  the viewer, under the open file) so one email counts toward several assignments —
+  the student then shows submitted + gradable for each. Stored per-file in localStorage
+  (`subrev_filecopy_v1`), keyed `"<submissionId>#<itemIndex>"`, and carried in the export.
+  The viewer's grade panel shows one grade row per graded assignment the email covers.
 - **Roster:** 26 students in `fetch.py:ROSTER`; former students dropped via `EXCLUDED`.
   Counts reconcile (submitted + missing = 26 per graded assignment).
 - **Stable, machine-independent IDs:** each submission id = SHA1 of the email Message-ID;
