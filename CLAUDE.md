@@ -54,9 +54,13 @@ Two parts live in this repo:
   `SUPABASE_SERVICE_ROLE_KEY` in `submission-inbox/.env` (held by the local server,
   never sent to the browser).
 - **Co-grader transfer:** one **Export (one JSON)** file carries grades + notes +
-  reassignments + freshness metadata. Import on another machine is **blocked** if it is
-  behind (references emails not fetched there, or an older mailbox) with a prompt to
-  refetch first.
+  reassignments + per-file copies + freshness metadata, each stamped with a per-key
+  **edit time** (`editTs`, localStorage `subrev_editts_v1`). Import **merges newest-wins
+  per key** — an incoming value applies only if its edit time ≥ the local one (missing
+  stamp = oldest), so a recent local edit is never clobbered by an older import. Import is
+  still **blocked** if the importer is behind (references emails not fetched there, or an
+  older mailbox) with a prompt to refetch first; the reverse (importer has newer mail) is
+  fine and leaves unreferenced emails untouched.
 
 ## Status / open items
 

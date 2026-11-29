@@ -80,11 +80,19 @@ the local server only (bound to `127.0.0.1`); it never reaches the browser.
 ## Co-grader transfer (notes included, local only)
 
 Two people grading the **same** mailbox share work via **Export (one JSON)** →
-**Import**. The file carries grades, notes, and reassignments (keyed by stable
-Message-ID hash) plus the exporter's newest-email date. Import refuses if the
-receiver is behind (missing referenced emails or an older mailbox) and prompts a
-refetch first. This keeps notes flowing between graders without putting them in the
-ledger.
+**Import**. The file carries grades, notes, reassignments, and per-file copies (keyed
+by stable Message-ID hash), each with a per-key **edit time**, plus the exporter's
+newest-email date.
+
+- **Merge is newest-wins per key.** An incoming grade/note/reassignment/copy is applied
+  only when its edit time ≥ the local one (a missing stamp counts as oldest), so
+  concurrent edits to *different* items both survive and a recent local edit is never
+  overwritten by an older import. The import alert reports how many local edits it kept.
+- **Freshness guard.** Import refuses if the receiver is **behind** (missing referenced
+  emails or an older mailbox) and prompts a refetch first. The reverse — the receiver has
+  **newer** mail than the export — is allowed; those unreferenced emails are left as-is.
+
+This keeps work flowing between graders without putting notes in the ledger.
 
 ## Decisions / open
 

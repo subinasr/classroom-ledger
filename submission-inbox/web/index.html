@@ -291,6 +291,12 @@ const overrides = JSON.parse(localStorage.getItem(LS_OVR)||"{}");
 // toward extra assignments. Keyed "<submissionId>#<itemIndex>" -> [assignment,…].
 const LS_FCOPY="subrev_filecopy_v1";
 const fileCopies = JSON.parse(localStorage.getItem(LS_FCOPY)||"{}");
+// Per-key edit times (ms) so a co-grader import merges newest-wins per item
+// instead of blindly overwriting. One bucket per store, keyed the same as it.
+const LS_EDITTS="subrev_editts_v1";
+const editTs = JSON.parse(localStorage.getItem(LS_EDITTS)||"{}");
+["notes","overrides","grades","fileCopies"].forEach(k=>{ if(!editTs[k]) editTs[k]={}; });
+function stamp(kind,key){ editTs[kind][key]=Date.now(); localStorage.setItem(LS_EDITTS,JSON.stringify(editTs)); }
 // Grades are keyed per (student, assignment) — NOT per submission — so
 // resubmissions share one grade and it follows a reassignment.
 // seedGrades come from web/grades.json (bulk imports from the gradebook);
@@ -623,7 +629,7 @@ function setGrade(a,val){
   const k=gradeKey(CUR.student,a);
   if(val===""){ if(k in seedGrades) localGrades[k]=null; else delete localGrades[k]; }
   else localGrades[k]=parseFloat(val);
-  localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
+  localStorage.setItem(LS_GRADES,JSON.stringify(localGrades)); stamp("grades",k);
   renderGrade(); renderMain();      // refresh value + cards/matrix/averages
 }
 // Per-file "copy to another assignment": shows this file's assignment + copies,
@@ -642,13 +648,13 @@ function renderItemAssign(){
 function copyItemTo(a){
   const key=CUR.id+"#"+CURITEM, arr=fileCopies[key]||[];
   if(!arr.includes(a)) arr.push(a);
-  fileCopies[key]=arr; localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies));
+  fileCopies[key]=arr; localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies)); stamp("fileCopies",key);
   renderItemAssign(); renderGrade(); renderNav(); renderMain();
 }
 function uncopyItem(a){
   const key=CUR.id+"#"+CURITEM, arr=(fileCopies[key]||[]).filter(x=>x!==a);
   if(arr.length) fileCopies[key]=arr; else delete fileCopies[key];
-  localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies));
+  localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies)); stamp("fileCopies",key);
   renderItemAssign(); renderGrade(); renderNav(); renderMain();
 }
 function renderReassign(){
@@ -661,7 +667,7 @@ function renderReassign(){
 function moveTo(a){
   if(!CUR) return;
   if(a===CUR.assignment) delete overrides[CUR.id]; else overrides[CUR.id]=a;
-  localStorage.setItem(LS_OVR,JSON.stringify(overrides));
+  localStorage.setItem(LS_OVR,JSON.stringify(overrides)); stamp("overrides",CUR.id);
   renderNav(); renderReassign(); renderMain();
 }
 
@@ -670,7 +676,7 @@ const ta=document.getElementById("notes"); let saveTimer=null;
 ta.addEventListener("input",()=>{
   if(!CUR) return;
   if(ta.value) notes[CUR.id]=ta.value; else delete notes[CUR.id];
-  localStorage.setItem(LS_NOTES,JSON.stringify(notes));
+  localStorage.setItem(LS_NOTES,JSON.stringify(notes)); stamp("notes",CUR.id);
   clearTimeout(saveTimer);
   document.getElementById("savedmsg").textContent="saving…";
   saveTimer=setTimeout(()=>{ document.getElementById("savedmsg").textContent="✓ saved"; if(MODE!=="dashboard") renderList(); },400);
@@ -771,9 +777,12 @@ function download(name,text,type="text/plain"){
 const localMaxTs = () => Math.max(0, ...SUBS.map(s=>s.ts||0));
 const tsToStr = ts => ts ? fmtDate(new Date(ts*1000).toISOString()) : "none yet";
 
-// Portable export: grades (per student+assignment), notes & reassignments (per
-// email, by stable Message-ID hash), plus the source's freshness so an import
-// on a machine that hasn't fetched those emails can refuse and prompt a refetch.
+// Portable export: grades (per student+assignment), notes, reassignments, and
+// per-file copies (per email, by stable Message-ID hash), each with its edit
+// time so the import merges newest-wins per key. Also carries the source's
+// freshness so an import on a machine missing those emails refuses + prompts a
+// refetch. The reverse (importer has newer mail) is fine — unreferenced emails
+// are left untouched.
 function exportState(){
   const fcSids = Object.keys(fileCopies).map(k=>k.split("#")[0]);
   const refIds = new Set([...Object.keys(notes), ...Object.keys(overrides), ...fcSids]);
@@ -786,6 +795,7 @@ function exportState(){
     sourceGeneratedAt:DATA.generatedAt||null,
     maxEmailTs:localMaxTs(),          // newest email the exporter has fetched
     notes, overrides, grades:mergedGrades(), fileCopies, refs,
+    editTs,                           // per-key edit times -> newest-wins merge on import
   };
   download("submission-inbox-export.json", JSON.stringify(payload,null,2), "application/json");
 }
@@ -810,16 +820,34 @@ function importState(ev){
         "\nClick 🔄 Refetch emails to pull the latest, then import again.");
       ev.target.value=""; return;
     }
-    Object.assign(notes,inNotes); Object.assign(overrides,inOvr);
-    Object.assign(localGrades,inGrades); Object.assign(fileCopies,inFC);
+    // Newest-wins merge per key: apply an incoming value only when its edit time
+    // is at least as new as ours (or we've never touched that key). Missing
+    // timestamps count as 0 (oldest), so a known-recent local edit is never
+    // clobbered by an older/unstamped import.
+    const inTs=o.editTs||{};
+    let kept=0;
+    function mergeStore(kind, local, incoming){
+      const lt=editTs[kind]||(editTs[kind]={}), it=inTs[kind]||{};
+      Object.keys(incoming).forEach(key=>{
+        const incT=it[key]||0, locT=lt[key]||0;
+        if(!(key in local) || incT>=locT){ local[key]=incoming[key]; lt[key]=Math.max(incT,locT); }
+        else kept++;
+      });
+    }
+    mergeStore("notes",notes,inNotes);
+    mergeStore("overrides",overrides,inOvr);
+    mergeStore("grades",localGrades,inGrades);
+    mergeStore("fileCopies",fileCopies,inFC);
     localStorage.setItem(LS_NOTES,JSON.stringify(notes));
     localStorage.setItem(LS_OVR,JSON.stringify(overrides));
     localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
     localStorage.setItem(LS_FCOPY,JSON.stringify(fileCopies));
+    localStorage.setItem(LS_EDITTS,JSON.stringify(editTs));
     render(); if(CUR) openSub(CUR.id);
     alert("Imported: "+Object.keys(inNotes).length+" notes, "+
       Object.keys(inOvr).length+" reassignments, "+Object.keys(inGrades).length+" grades, "+
-      Object.keys(inFC).length+" file-copies.");
+      Object.keys(inFC).length+" file-copies."+
+      (kept? "\nKept "+kept+" newer local edit(s) over the file.":""));
     ev.target.value="";
   };
   r.readAsText(f);
