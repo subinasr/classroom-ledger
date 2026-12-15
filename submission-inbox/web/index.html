@@ -1029,39 +1029,37 @@ function importState(ev){
   r.onload=()=>{
     let o; try{ o=JSON.parse(r.result); }catch(err){ alert("Bad file: "+err); return; }
     const inNotes=o.notes||{}, inOvr=o.overrides||{}, inGrades=o.grades||{}, inFC=o.fileCopies||{};
-    // Freshness guard: every email referenced by a note, reassignment, or
-    // file-copy must exist here, and we must not be behind the exporter's mailbox.
     const localIds=new Set(SUBS.map(s=>s.id));
-    const refIds=new Set([...Object.keys(inNotes), ...Object.keys(inOvr),
-      ...Object.keys(inFC).map(k=>k.split("#")[0])]);
-    const missing=[...refIds].filter(id=>!localIds.has(id));
-    const behind = (o.maxEmailTs && o.maxEmailTs>localMaxTs()) || missing.length>0;
-    if(behind){
-      alert("⚠ Your data is behind this export — import blocked.\n\n"+
+    // Freshness guard: only a genuinely NEWER mailbox blocks (the file may grade
+    // emails you haven't fetched). A note/reassignment/copy that points at an email
+    // not on this machine is simply skipped below — never a reason to lose grades.
+    if(o.maxEmailTs && o.maxEmailTs>localMaxTs()){
+      alert("⚠ Your mailbox is behind this export — import blocked.\n\n"+
         "Newest email in file: "+tsToStr(o.maxEmailTs)+"\n"+
-        "Your newest email:    "+tsToStr(localMaxTs())+"\n"+
-        (missing.length? "\n"+missing.length+" noted/reassigned/copied email(s) aren't on this machine yet.\n":"")+
-        "\nClick 🔄 Refetch emails to pull the latest, then import again.");
+        "Your newest email:    "+tsToStr(localMaxTs())+"\n\n"+
+        "Click 🔄 Refetch to pull the latest, then import again.");
       ev.target.value=""; return;
     }
     // Newest-wins merge per key: apply an incoming value only when its edit time
     // is at least as new as ours (or we've never touched that key). Missing
     // timestamps count as 0 (oldest), so a known-recent local edit is never
-    // clobbered by an older/unstamped import.
+    // clobbered by an older/unstamped import. sidOf(key) -> the email id a key
+    // depends on (grades depend on none); orphan keys are skipped, not imported.
     const inTs=o.editTs||{};
-    let kept=0;
-    function mergeStore(kind, local, incoming){
+    let kept=0, skipped=0;
+    function mergeStore(kind, local, incoming, sidOf){
       const lt=editTs[kind]||(editTs[kind]={}), it=inTs[kind]||{};
       Object.keys(incoming).forEach(key=>{
+        if(sidOf && !localIds.has(sidOf(key))){ skipped++; return; }  // orphan ref
         const incT=it[key]||0, locT=lt[key]||0;
         if(!(key in local) || incT>=locT){ local[key]=incoming[key]; lt[key]=Math.max(incT,locT); }
         else kept++;
       });
     }
-    mergeStore("notes",notes,inNotes);
-    mergeStore("overrides",overrides,inOvr);
-    mergeStore("grades",localGrades,inGrades);
-    mergeStore("fileCopies",fileCopies,inFC);
+    mergeStore("notes",notes,inNotes,k=>k);
+    mergeStore("overrides",overrides,inOvr,k=>k);
+    mergeStore("grades",localGrades,inGrades,null);           // grades are fetch-independent
+    mergeStore("fileCopies",fileCopies,inFC,k=>k.split("#")[0]);
     localStorage.setItem(LS_NOTES,JSON.stringify(notes));
     localStorage.setItem(LS_OVR,JSON.stringify(overrides));
     localStorage.setItem(LS_GRADES,JSON.stringify(localGrades));
@@ -1071,7 +1069,8 @@ function importState(ev){
     alert("Imported: "+Object.keys(inNotes).length+" notes, "+
       Object.keys(inOvr).length+" reassignments, "+Object.keys(inGrades).length+" grades, "+
       Object.keys(inFC).length+" file-copies."+
-      (kept? "\nKept "+kept+" newer local edit(s) over the file.":""));
+      (kept? "\nKept "+kept+" newer local edit(s) over the file.":"")+
+      (skipped? "\nSkipped "+skipped+" note/reassignment/copy for emails not on this machine.":""));
     ev.target.value="";
   };
   r.readAsText(f);
